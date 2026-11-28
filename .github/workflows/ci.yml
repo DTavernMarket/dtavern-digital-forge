@@ -1,0 +1,44 @@
+# CI do frontend: instala as dependencias, compila (ng build) e roda os testes
+# unitarios (Karma + Jasmine) no Chrome headless, em todo PR e em push para main/dev.
+# O deploy continua com o Netlify; este workflow so impede merge de codigo quebrado.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build e testes (Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Angular 20 exige Node ^20.19 || ^22.12 || ^24; o projeto nao fixa versao (.nvmrc/engines).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Build
+        run: npx ng build
+
+      # No Ubuntu 24.04 o AppArmor bloqueia os namespaces que o sandbox do Chrome usa,
+      # e o ChromeHeadless do Karma nao abre. Libera so neste runner descartavel.
+      - name: Liberar sandbox do Chrome
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Testes
+        run: npx ng test --watch=false --browsers=ChromeHeadless
