@@ -50,23 +50,6 @@ export interface ProdutoCompleto {
   midiaConteudo: Midia;
 }
 
-/** DTO retornado pelo endpoint de produtos mais vendidos (ProdutosMaisVendidosProjection). */
-export interface ProdutosMaisVendidosDTO {
-  quantidadeVendas: number;
-  idProduto: string;
-  nomeProduto: string;
-  nomeProdutoNormalizado: string;
-  codigoCategoria: string;
-  nomeCategoria: string;
-  descricaoProduto: string;
-  valorUnitario: number;
-  promocaoPorcentagem: number | null;
-  valorPromocional: number | null;
-  urlPreview: string;
-  flagGratuito: boolean;
-}
-
-
 export interface CategoriaProduto {
   codigo: string;
   nome: string;
