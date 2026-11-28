@@ -3,7 +3,7 @@ import { computed, Injectable, signal, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, firstValueFrom, take } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
-import { Artesao, CadastroLojaRequest, LojaResponse } from '../models/artesao.model';
+import { Artesao, LojaResponse } from '../models/artesao.model';
 import { PagedResult, ProdutoCompleto } from '../models/produto.model';
 import { AuthService } from './auth.service';
 import { EditarLojaRequest, MeResponseLoja } from '../models/auth.model';
@@ -94,10 +94,6 @@ export class ArtesaoService {
     });
   }
 
-  criarLoja(loja: CadastroLojaRequest): Observable<LojaResponse> {
-    return this.http.post<LojaResponse>(`${this.API_BASE}/client/lojas/register`, loja);
-  }
-
   criarLojaDaConta(loja: { nome: string; dominio: string; descricao: string | null }): Observable<MeResponseLoja> {
     return this.authService.getCurrentToken().pipe(
       switchMap(token => this.http.post<MeResponseLoja>(`${this.API_BASE}/lojas`, loja, {
@@ -125,21 +121,6 @@ export class ArtesaoService {
       next: () => this.router.navigate(['/conta/loja']),
       error: () => this.router.navigate(['/criar-loja'])
     });
-  }
-
-  verifyOwner(dominio: string): Observable<boolean> {
-    return this.authService.getCurrentToken().pipe(
-      switchMap(token => {
-        return this.http.get<boolean>(
-          `${this.API_BASE}/client/lojas/verify-owner/${dominio}`,
-          {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }
-        );
-      })
-    );
   }
 
   getMeLoja(): Observable<MeResponseLoja> {

@@ -36,8 +36,3 @@ export interface RedesSociais {
   discord?: string;
 }
 
-export interface CadastroLojaRequest {
-  nomeLoja: string;
-  email: string;
-  password: string;
-}

@@ -1,7 +1,6 @@
 import { Component, signal, inject, Input, HostListener, ViewChild, ElementRef, OnInit, OnDestroy, effect } from '@angular/core';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
-import { ArtesaoService } from '../../services/artesao.service';
 import { AuthService } from '../../services/auth.service';
 import { marcarIntencaoCriarLoja } from '../../models/intencao-criar-loja';
 import { Subscription, filter } from 'rxjs';
@@ -94,79 +93,6 @@ import { Subscription, filter } from 'rxjs';
                       Minha loja
                     </button>
                     
-                    <!-- Opções específicas para LOJA -->
-                     @if(obterTipoUsuario() === 'LOJA'){
-                      <ng-container>
-                      <div>
-                        <button 
-                          (click)="menuLojaAberto.set(!menuLojaAberto())"
-                          class="w-full px-4 py-2 text-left text-scroll-beige hover:bg-tavern-wood/20 transition-colors text-sm flex items-center justify-between"
-                        >
-                          <span>Loja</span>
-                          <svg 
-                            class="w-4 h-4 transition-transform"
-                            [class.rotate-180]="menuLojaAberto()"
-                            fill="none" 
-                            stroke="currentColor" 
-                            viewBox="0 0 24 24"
-                          >
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                          </svg>
-                        </button>
-                        
-                        <!-- Submenu Dropdown da Loja -->
-                        @if(menuLojaAberto()){
-                          <div 
-                          class="pl-4"
-                        >
-                          <button 
-                            (click)="irParaMinhaLoja()"
-                            class="w-full px-4 py-2 text-left text-scroll-beige/90 hover:bg-tavern-wood/20 transition-colors text-sm"
-                          >
-                            Ver loja
-                          </button>
-                          <button 
-                            (click)="irParaAdicionarProdutoLoja()"
-                            class="w-full px-4 py-2 text-left text-scroll-beige/90 hover:bg-tavern-wood/20 transition-colors text-sm"
-                          >
-                            Adicionar produto
-                          </button>
-                          <button
-                            (click)="irParaGerenciarProdutosLoja()"
-                            class="w-full px-4 py-2 text-left text-scroll-beige/90 hover:bg-tavern-wood/20 transition-colors text-sm"
-                          >
-                            Gerenciar produtos
-                          </button>
-                          <button
-                            (click)="irParaVendasLoja()"
-                            class="w-full px-4 py-2 text-left text-scroll-beige/90 hover:bg-tavern-wood/20 transition-colors text-sm"
-                          >
-                            Minhas vendas
-                          </button>
-                        </div>
-                        }
-                        
-                      </div>
-                    </ng-container>
-                     }
-                    
-                    
-                    <!-- Opções específicas para COMPRADOR -->
-                     @if(obterTipoUsuario() === 'COMPRADOR'){
-                      <button 
-                        (click)="irParaBiblioteca()"
-                        class="w-full px-4 py-2 text-left text-scroll-beige hover:bg-tavern-wood/20 transition-colors text-sm"
-                      >
-                        Minha biblioteca
-                      </button>
-                      <button
-                        (click)="irParaPedidos()"
-                        class="w-full px-4 py-2 text-left text-scroll-beige hover:bg-tavern-wood/20 transition-colors text-sm"
-                      >
-                        Meus pedidos
-                      </button>
-                     }
-                    
                     <div class="border-t border-brass-accent/30 my-1"></div>
                     <button 
                       (click)="realizarLogout()"
@@ -258,31 +184,6 @@ import { Subscription, filter } from 'rxjs';
                 Minha conta
               </button>
 
-              @if (obterTipoUsuario() === 'LOJA') {
-                <p class="pt-3 pb-1 text-xs uppercase tracking-wider text-brass-accent">Loja</p>
-                <button type="button" (click)="irParaMinhaLoja()" class="py-3 pl-3 text-left text-scroll-beige/90 hover:text-candlelight-gold transition-colors">
-                  Ver loja
-                </button>
-                <button type="button" (click)="irParaAdicionarProdutoLoja()" class="py-3 pl-3 text-left text-scroll-beige/90 hover:text-candlelight-gold transition-colors">
-                  Adicionar produto
-                </button>
-                <button type="button" (click)="irParaGerenciarProdutosLoja()" class="py-3 pl-3 text-left text-scroll-beige/90 hover:text-candlelight-gold transition-colors">
-                  Gerenciar produtos
-                </button>
-                <button type="button" (click)="irParaVendasLoja()" class="py-3 pl-3 text-left text-scroll-beige/90 hover:text-candlelight-gold transition-colors">
-                  Minhas vendas
-                </button>
-              }
-
-              @if (obterTipoUsuario() === 'COMPRADOR') {
-                <button type="button" (click)="irParaBiblioteca()" class="py-3 text-left text-scroll-beige hover:text-candlelight-gold transition-colors">
-                  Minha biblioteca
-                </button>
-                <button type="button" (click)="irParaPedidos()" class="py-3 text-left text-scroll-beige hover:text-candlelight-gold transition-colors">
-                  Meus pedidos
-                </button>
-              }
-
               <div class="border-t border-brass-accent/20 my-2"></div>
               <button type="button" (click)="realizarLogout()" class="py-3 text-left text-scroll-beige hover:text-candlelight-gold transition-colors">
                 Sair
@@ -319,7 +220,6 @@ import { Subscription, filter } from 'rxjs';
 export class BarraNavegacaoComponent implements OnInit, OnDestroy {
   @Input() isFixed: boolean = true;
 
-  private artesaoService = inject(ArtesaoService);
   private authService = inject(AuthService);
   private router = inject(Router);
   private document = inject(DOCUMENT);
@@ -328,12 +228,9 @@ export class BarraNavegacaoComponent implements OnInit, OnDestroy {
 
   menuAberto = signal(false);
   menuPerfilAberto = signal(false);
-  menuLojaAberto = signal(false);
   estaAutenticado = signal(false);
   displayName = signal<string | null>(null);
   photoURL = signal<string | null>(null);
-  userRole = signal<'LOJA' | 'COMPRADOR' | null>(null);
-  userDominio = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -353,32 +250,9 @@ export class BarraNavegacaoComponent implements OnInit, OnDestroy {
       if (user !== null) {
         this.photoURL.set(user.photoURL || null);
         this.displayName.set(user.displayName || user.email || null);
-        // Carregar role do token
-        this.authService.getUserRole().subscribe({
-          next: (role) => {
-            this.userRole.set(role);
-          },
-          error: (error) => {
-            console.error('Erro ao obter role do token:', error);
-            this.userRole.set(null);
-          }
-        });
-
-        // Carregar domínio do token (se disponível)
-        this.authService.getUserDominio().subscribe({
-          next: (dominio) => {
-            this.userDominio.set(dominio);
-          },
-          error: (error) => {
-            console.error('Erro ao obter domínio do token:', error);
-            this.userDominio.set(null);
-          }
-        });
       } else {
         // Limpar informações se não estiver autenticado
         this.displayName.set(null);
-        this.userRole.set(null);
-        this.userDominio.set(null);
       }
     });
   }
@@ -419,17 +293,11 @@ export class BarraNavegacaoComponent implements OnInit, OnDestroy {
 
   fecharMenuPerfil() {
     this.menuPerfilAberto.set(false);
-    this.menuLojaAberto.set(false);
   }
 
   irParaBiblioteca() {
     this.fecharMenuPerfil();
     this.router.navigate(['/biblioteca']);
-  }
-
-  irParaPedidos() {
-    this.fecharMenuPerfil();
-    this.router.navigate(['/minha-conta/pedidos']);
   }
 
   realizarLogout() {
@@ -438,8 +306,6 @@ export class BarraNavegacaoComponent implements OnInit, OnDestroy {
         this.fecharMenuPerfil();
         // Limpar informações do usuário
         this.displayName.set(null);
-        this.userRole.set(null);
-        this.userDominio.set(null);
         this.router.navigate(['/']);
       },
       error: (error) => {
@@ -468,55 +334,6 @@ export class BarraNavegacaoComponent implements OnInit, OnDestroy {
   irParaContaLoja() {
     this.fecharMenuPerfil();
     this.router.navigate(['/criar-loja']);
-  }
-
-  obterTipoUsuario(): 'LOJA' | 'COMPRADOR' | null {
-    // Retornar a role do signal (que é carregada do token)
-    return this.userRole();
-  }
-
-  obterDominioLoja(): string | null {
-    // Retornar o domínio do signal (que é carregado do token)
-    return this.userDominio();
-  }
-
-  irParaMinhaLoja() {
-    this.artesaoService.getMeLoja().subscribe({
-      next: (loja) => {
-        this.menuLojaAberto.set(false);
-        this.fecharMenuPerfil();
-        this.router.navigate(['/lojas', loja.dominio]);
-      },
-      error: (error) => {
-        console.error('Domínio da loja não encontrado');
-        this.menuLojaAberto.set(false);
-        this.fecharMenuPerfil();
-      }
-    });
-  }
-
-  irParaAdicionarProdutoLoja() {
-    this.router.navigate(['/novo-produto']);
-  }
-
-  irParaGerenciarProdutosLoja() {
-    this.artesaoService.getMeLoja().subscribe({
-      next: (loja) => {
-        this.menuLojaAberto.set(false);
-        this.fecharMenuPerfil();
-        this.router.navigate(['/lojas', loja.dominio, 'gerenciar-produtos']);
-      },
-      error: () => {
-        this.menuLojaAberto.set(false);
-        this.fecharMenuPerfil();
-      }
-    });
-  }
-
-  irParaVendasLoja() {
-    this.menuLojaAberto.set(false);
-    this.fecharMenuPerfil();
-    this.router.navigate(['/minha-loja/vendas']);
   }
 
   @ViewChild('menuPerfilContainer') menuPerfilContainer!: ElementRef;
