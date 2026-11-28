@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, Observable, switchMap } from 'rxjs';
-import { PagedResult, Produto, ProdutoCompleto, ProdutosMaisVendidosDTO } from '../models/produto.model';
+import { PagedResult, Produto, ProdutoCompleto } from '../models/produto.model';
 import { AuthService } from './auth.service';
 import { PagamentoPixResponse } from '../models/pagamento.model';
 import { environment } from '../../environment/environment';
@@ -92,24 +92,6 @@ export class ProdutoService {
     return this.http.get<PagedResult<Produto>>(`${this.API_BASE}/produtos`, {
       params,
     });
-  }
-
-  /**
-   * Lista os produtos mais vendidos do DTavern (endpoint público).
-   * @param page Página (0-based). Default: 0
-   * @param size Tamanho da página. Default: 10
-   */
-  listarProdutosMaisVendidos(
-    page: number = 0,
-    size: number = 10
-  ): Observable<PagedResult<ProdutosMaisVendidosDTO>> {
-    const params = new HttpParams()
-      .set('page', page.toString())
-      .set('size', size.toString());
-    return this.http.get<PagedResult<ProdutosMaisVendidosDTO>>(
-      `${this.API_BASE}/client/produtos/mais-vendidos`,
-      { params }
-    );
   }
 
   /**
