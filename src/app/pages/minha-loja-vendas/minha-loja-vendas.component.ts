@@ -1,13 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
-import { take } from 'rxjs/operators';
+import { RouterModule } from '@angular/router';
 import { BarraNavegacaoComponent } from '../../components/barra-navegacao/barra-navegacao.component';
 import { RodapeComponent } from '../../components/rodape/rodape.component';
 import { StatusPagamento, Venda } from '../../models/venda.model';
 import { ArtesaoService } from '../../services/artesao.service';
-import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-minha-loja-vendas',
@@ -118,8 +116,6 @@ import { AuthService } from '../../services/auth.service';
 })
 export class MinhaLojaVendasComponent implements OnInit {
   private artesaoService = inject(ArtesaoService);
-  private authService = inject(AuthService);
-  private router = inject(Router);
 
   vendas = signal<Venda[]>([]);
   carregando = signal(true);
@@ -130,16 +126,7 @@ export class MinhaLojaVendasComponent implements OnInit {
   statusSelecionado: StatusPagamento | '' = '';
 
   ngOnInit(): void {
-    this.authService.getUserRole().pipe(take(1)).subscribe({
-      next: (role) => {
-        if (role !== 'LOJA') {
-          this.router.navigate(['/']);
-          return;
-        }
-        this.buscarVendas();
-      },
-      error: () => this.router.navigate(['/login']),
-    });
+    this.buscarVendas();
   }
 
   buscarVendas(): void {

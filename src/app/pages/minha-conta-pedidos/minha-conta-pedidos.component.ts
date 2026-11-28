@@ -1,12 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
-import { take } from 'rxjs/operators';
+import { RouterModule } from '@angular/router';
 import { BarraNavegacaoComponent } from '../../components/barra-navegacao/barra-navegacao.component';
 import { RodapeComponent } from '../../components/rodape/rodape.component';
 import { StatusPagamento, Venda } from '../../models/venda.model';
-import { AuthService } from '../../services/auth.service';
 import { ClienteService } from '../../services/cliente.service';
 
 @Component({
@@ -124,8 +122,6 @@ import { ClienteService } from '../../services/cliente.service';
 })
 export class MinhaContaPedidosComponent implements OnInit {
   private clienteService = inject(ClienteService);
-  private authService = inject(AuthService);
-  private router = inject(Router);
 
   pedidos = signal<Venda[]>([]);
   carregando = signal(true);
@@ -136,16 +132,7 @@ export class MinhaContaPedidosComponent implements OnInit {
   statusSelecionado: StatusPagamento | '' = '';
 
   ngOnInit(): void {
-    this.authService.getUserRole().pipe(take(1)).subscribe({
-      next: (role) => {
-        if (role !== 'COMPRADOR') {
-          this.router.navigate(['/']);
-          return;
-        }
-        this.buscarPedidos();
-      },
-      error: () => this.router.navigate(['/login']),
-    });
+    this.buscarPedidos();
   }
 
   buscarPedidos(): void {

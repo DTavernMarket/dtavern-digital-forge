@@ -20,7 +20,7 @@ import {
 import { BehaviorSubject, Observable, from, of, throwError } from 'rxjs';
 import { filter, map, switchMap, tap, catchError } from 'rxjs/operators';
 import { auth } from '../config/firebase.config';
-import { AuthResponse, User } from '../models/auth.model';
+import { User } from '../models/auth.model';
 import { environment } from '../../environment/environment';
 import { sanitizarUsername } from '../models/username';
 
@@ -34,7 +34,6 @@ export interface SessaoLogin {
 })
 export class AuthService {
   private http = inject(HttpClient);
-  private readonly API_URL = `${environment.apiBaseUrl}/auth`;
 
   private currentUserSubject = new BehaviorSubject<User | null>(null);
   currentUser$ = this.currentUserSubject.asObservable();
@@ -62,7 +61,6 @@ export class AuthService {
       if (firebaseUser) {
         try {
           // Forçar refresh do token para garantir que está válido e atualizado
-          // (incluindo custom claims como roles)
           // O parâmetro true força a obtenção de um novo token do servidor
           const token = await firebaseUser.getIdToken(true);
 
@@ -344,21 +342,6 @@ export class AuthService {
   }
 
   /**
-   * Verificar token no backend
-   */
-  verifyToken(token: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(
-      `${this.API_URL}/verify`,
-      {},
-      {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      }
-    );
-  }
-
-  /**
    * Retorna o usuário atual de forma síncrona (valor atual do BehaviorSubject)
    * Útil para guards e verificações rápidas
    */
@@ -379,69 +362,6 @@ export class AuthService {
   getCurrentToken(): Observable<string> {
     return this.idToken$.pipe(
       filter(token => token !== null)
-    );
-  }
-
-  /**
-   * Decodifica o token JWT e retorna os claims
-   */
-  getTokenClaims(): Observable<any> {
-    return this.idToken$.pipe(
-      filter(token => token !== null),
-      map(token => {
-        if (!token) return null;
-        try {
-          // Decodificar o payload do JWT (sem verificar assinatura)
-          const base64Url = token.split('.')[1];
-          const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-          const jsonPayload = decodeURIComponent(
-            atob(base64)
-              .split('')
-              .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-              .join('')
-          );
-          return JSON.parse(jsonPayload);
-        } catch (error) {
-          console.error('Erro ao decodificar token:', error);
-          return null;
-        }
-      })
-    );
-  }
-
-  /**
-   * Obtém a role do usuário a partir dos claims do token
-   */
-  getUserRole(): Observable<'LOJA' | 'COMPRADOR' | null> {
-    return this.getTokenClaims().pipe(
-      map(claims => {
-        if (!claims || !claims.role) return null;
-        return claims.role as 'LOJA' | 'COMPRADOR';
-      })
-    );
-  }
-
-  /**
-   * Obtém o domínio da loja a partir dos claims do token (se disponível)
-   */
-  getUserDominio(): Observable<string | null> {
-    return this.getTokenClaims().pipe(
-      map(claims => {
-        if (!claims || !claims.dominio) return null;
-        return claims.dominio as string;
-      })
-    );
-  }
-
-  deleteComprador(): Observable<void> {
-    return this.getCurrentToken().pipe(
-      switchMap(token => {
-        return this.http.delete<void>(`http://localhost:8080/api/v1/clientes/deletar-comprador`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-      })
     );
   }
 

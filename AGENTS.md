@@ -58,8 +58,8 @@ app.config.ts  providers globais (router, http, interceptor, zoneless)
 
 | Service | Responsabilidade |
 |---------|------------------|
-| `auth.service.ts` | Login/logout/reset via Firebase; registro de comprador; `verifyToken`; estado do usuario (token + claims em memoria) |
-| `artesao.service.ts` | Lojas: buscar por dominio, criar, editar, verificar dono (`/lojas`, `/client/lojas`) |
+| `auth.service.ts` | Login/logout/reset via Firebase; cadastro (`POST /usuarios`); estado do usuario (token em memoria) |
+| `artesao.service.ts` | Lojas: buscar por dominio, loja da conta (`getMeLoja` = `GET /lojas/me`), criar, editar (`/lojas`, `/client/lojas`) |
 | `cliente.service.ts` | Comprador: criar, perfil (`me`), biblioteca (`/clientes`, `/client/clientes`) |
 | `produto.service.ts` | Produtos: CRUD, comprar, downloads, upload de arquivos (preview/conteudo) (`/produtos`, `/client/produtos`) |
 | `categoria-produto.service.ts` | Lista categorias (`/categorias-produtos`) |
@@ -67,14 +67,15 @@ app.config.ts  providers globais (router, http, interceptor, zoneless)
 ## Autenticacao no cliente
 
 1. `firebase.config.ts` inicializa o Firebase; login emite o ID Token (JWT).
-2. `auth.service.ts` guarda usuario+token em memoria e expoe `initialized$`, roles e `dominio` (custom claims).
+2. `auth.service.ts` guarda usuario+token em memoria e expoe `initialized$`. Nao ha roles nem claims:
+   se a conta tem loja e o que `GET /lojas/me` responder (200 = tem loja, 404 = nao tem).
 3. `auth.interceptor.ts` injeta `Authorization: Bearer <token>` nas requisicoes apos a inicializacao.
-4. `auth.guard.ts` protege rotas autenticadas; `loja-owner.guard.ts` valida se o usuario e dono da loja (via `artesao.service.verifyOwner`).
+4. `auth.guard.ts` protege rotas autenticadas; `loja-owner.guard.ts` consulta `GET /lojas/me` (sem loja -> `/criar-loja`; `:dominio` de outra loja ->
+   `/conta/loja`). Guard e so navegacao: quem garante a permissao e o backend (403).
 
 ## Pegadinhas conhecidas
 
 - `environment.prod.ts` nao define `firebaseConfig`.
-- `deleteComprador` (`auth.service.ts`) usa URL hardcoded em vez de `environment.apiBaseUrl`.
 - `carrinho.model.ts` parece legado (fluxo atual e compra direta, sem carrinho).
 
 ## Responsividade (mobile-first)
@@ -82,7 +83,7 @@ app.config.ts  providers globais (router, http, interceptor, zoneless)
 - Escreva classes Tailwind **mobile-first**: base = celular (~375px), depois `sm:`/`md:`/`lg:`.
   Paginas devem rodar sem scroll horizontal de 375px a 1280px+.
 - **Navbar** (`barra-navegacao`): abaixo de `lg` (1024px) mostra so logo + hamburguer, que abre
-  um drawer (`#menu-mobile`) com todos os links do usuario por role. Ao adicionar um link no
+  um drawer (`#menu-mobile`) com os links do usuario. Ao adicionar um link no
   dropdown de perfil desktop, adicione tambem no drawer.
 - `styles.css` forca `font-size: 16px` em `input`/`select`/`textarea` abaixo de 640px (evita
   zoom automatico no iOS) e aplica `overflow-x: clip` em `html, body`.

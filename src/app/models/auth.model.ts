@@ -1,11 +1,4 @@
 // src/app/models/auth.model.ts
-export interface AuthResponse {
-  idToken: string | null;
-  uid: string | null;
-  email: string | null;
-  message: string;
-}
-
 export interface LoginRequest {
   email: string;
   password: string;
