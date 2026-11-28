@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -6,11 +6,14 @@ import { AuthService } from '../../services/auth.service';
 import { getFirebaseErrorMessage } from '../../models/firebase-error-handler';
 import { MENSAGEM_USERNAME, sanitizarUsername, usernameValido } from '../../models/username';
 import { consumirIntencaoCriarLoja } from '../../models/intencao-criar-loja';
+import { AceiteDocumentosComponent } from '../../components/aceite-documentos/aceite-documentos.component';
+import { DocumentoLegal } from '../../models/documento-legal.model';
+import { DocumentosLegaisService } from '../../services/documentos-legais.service';
 
 @Component({
   selector: 'app-cadastro',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, AceiteDocumentosComponent],
   template: `
     <div class="min-h-dvh flex flex-col items-center justify-center bg-tavern-wood relative sm:overflow-hidden">
       <div class="w-full flex items-center justify-center p-4">
@@ -145,13 +148,19 @@ import { consumirIntencaoCriarLoja } from '../../models/intencao-criar-loja';
               </div>
             </div>
 
+            <app-aceite-documentos
+              [documentos]="documentosVigentes()"
+              [(aceito)]="aceitouDocumentos"
+              textoCiencia="Ao criar a conta, você declara ter tomado ciência dela."
+            />
+
             @if (errorMessage) {
-              <p class="text-sm text-red-300">{{ errorMessage }}</p>
+              <p class="text-sm text-red-300" role="alert">{{ errorMessage }}</p>
             }
 
             <button
               type="submit"
-              [disabled]="loading()"
+              [disabled]="loading() || documentosVigentes().length === 0"
               class="w-full min-h-[44px] px-6 py-3 bg-candlelight-gold text-tavern-wood font-semibold rounded-lg hover:bg-candlelight-gold/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {{ loading() ? 'Criando conta...' : 'Criar conta' }}
@@ -167,8 +176,9 @@ import { consumirIntencaoCriarLoja } from '../../models/intencao-criar-loja';
     </div>
   `
 })
-export class CadastroComponent {
+export class CadastroComponent implements OnInit {
   private authService = inject(AuthService);
+  private documentosLegaisService = inject(DocumentosLegaisService);
   private router = inject(Router);
 
   nomeCompleto = '';
@@ -178,9 +188,22 @@ export class CadastroComponent {
   password = '';
   confirmPassword = '';
   mostrarSenha = signal(false);
+  /** Versões vigentes exibidas no aceite; os ids delas vão para o backend. */
+  documentosVigentes = signal<DocumentoLegal[]>([]);
+  /** Caixa de aceite: começa sempre desmarcada. */
+  aceitouDocumentos = signal(false);
   loading = signal(false);
   errorMessage = '';
   readonly dataMaxima = dataLocalDeHoje();
+
+  ngOnInit(): void {
+    this.documentosLegaisService.vigentes().subscribe({
+      next: (documentos) => this.documentosVigentes.set(documentos),
+      error: () => {
+        this.errorMessage = 'Não foi possível carregar os Termos de Uso. Recarregue a página para continuar.';
+      }
+    });
+  }
 
   onCadastrar() {
     this.errorMessage = '';
@@ -214,9 +237,18 @@ export class CadastroComponent {
       this.errorMessage = 'A confirmação da senha não confere.';
       return;
     }
+    if (!this.aceitouDocumentos()) {
+      this.errorMessage = 'Para criar a conta, marque que leu e aceita os Termos de Uso e a Política de Propriedade Intelectual.';
+      return;
+    }
+    const documentosAceitos = this.documentosVigentes().map(d => d.id);
+    if (documentosAceitos.length === 0) {
+      this.errorMessage = 'Não foi possível carregar os Termos de Uso. Recarregue a página para continuar.';
+      return;
+    }
 
     this.loading.set(true);
-    this.authService.cadastrar(nomeCompleto, username, dataNascimento, email, this.password).subscribe({
+    this.authService.cadastrar(nomeCompleto, username, dataNascimento, email, this.password, documentosAceitos).subscribe({
       next: () => {
         if (consumirIntencaoCriarLoja()) {
           this.router.navigate(['/criar-loja']);

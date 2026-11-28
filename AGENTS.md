@@ -42,10 +42,12 @@ app.config.ts  providers globais (router, http, interceptor, zoneless)
 | Rota | Componente | Guard |
 |------|------------|-------|
 | `` | `PaginaInicialComponent` | - |
-| `sobre`, `termos-uso`, `politica-privacidade` | paginas institucionais | - |
+| `sobre` | pagina institucional | - |
+| `termos-uso`, `politica-propriedade-intelectual`, `politica-privacidade` | `PaginaDocumentoLegalComponent` (texto e versao vem da API; `data.slug` na rota) | - |
+| `aceitar-documentos` | `AceitarDocumentosComponent` (aceite bloqueante de versao nova) | `authGuard` |
 | `login`, `cadastro`, `confirmar-conta`, `recuperar-senha`, `redefinir-senha` | autenticacao | - |
-| `criar-loja` | `CriarLojaComponent` | `authGuard` |
-| `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` | `authGuard` |
+| `criar-loja` | `CriarLojaComponent` | `authGuard`, `aceiteDocumentosGuard` |
+| `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` | `authGuard`, `aceiteDocumentosGuard` |
 | `em-desenvolvimento` | `PaginaEmDesenvolvimentoComponent` | - |
 | `**` | redireciona para `em-desenvolvimento` | - |
 
@@ -63,6 +65,7 @@ app.config.ts  providers globais (router, http, interceptor, zoneless)
 | `cliente.service.ts` | Comprador: criar, perfil (`me`), biblioteca (`/clientes`, `/client/clientes`) |
 | `produto.service.ts` | Produtos: CRUD, comprar, downloads, upload de arquivos (preview/conteudo) (`/produtos`, `/client/produtos`) |
 | `categoria-produto.service.ts` | Lista categorias (`/categorias-produtos`) |
+| `documentos-legais.service.ts` | Documentos legais vigentes e aceites (`/client/documentos-legais`, `/usuarios/me/aceites*`) |
 
 ## Autenticacao no cliente
 
@@ -72,6 +75,11 @@ app.config.ts  providers globais (router, http, interceptor, zoneless)
 3. `auth.interceptor.ts` injeta `Authorization: Bearer <token>` nas requisicoes apos a inicializacao.
 4. `auth.guard.ts` protege rotas autenticadas; `loja-owner.guard.ts` consulta `GET /lojas/me` (sem loja -> `/criar-loja`; `:dominio` de outra loja ->
    `/conta/loja`). Guard e so navegacao: quem garante a permissao e o backend (403).
+5. **Documentos legais (F0.4):** o cadastro usa `app-aceite-documentos` (caixa nunca pre-marcada) e envia
+   os ids das versoes vigentes em `documentosAceitos`. Conta com versao nova pendente vai para
+   `/aceitar-documentos` (no login, pelo `aceiteDocumentosGuard` e pelo `aceite-pendente.interceptor`,
+   que reage ao 403 `ACEITE_PENDENTE`). **Nao edite o texto dos documentos no front**: ele vem da tabela
+   `documento_legal`; versao nova = migration no backend.
 
 ## Pegadinhas conhecidas
 

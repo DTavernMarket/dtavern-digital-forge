@@ -165,7 +165,8 @@ export class AuthService {
     username: string,
     dataNascimento: string,
     email: string,
-    password: string
+    password: string,
+    documentosAceitos: number[]
   ): Observable<void> {
     const emailLimpo = email.trim();
     const usernameLimpo = sanitizarUsername(username);
@@ -190,7 +191,9 @@ export class AuthService {
             switchMap(() => this.http.post<void>(`${environment.apiBaseUrl}/usuarios`, {
               nomeCompleto: nomeCompletoLimpo,
               username: usernameLimpo,
-              dataNascimento
+              dataNascimento,
+              // Ids das versões vigentes dos documentos legais aceitas no formulário
+              documentosAceitos
             }))
           );
         })
