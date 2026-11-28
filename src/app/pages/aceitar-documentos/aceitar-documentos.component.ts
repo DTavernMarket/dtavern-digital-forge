@@ -16,14 +16,14 @@ import { destinoSeguro } from '../../config/aceite-documentos.guard';
   standalone: true,
   imports: [AceiteDocumentosComponent],
   template: `
-    <div class="min-h-dvh flex flex-col items-center justify-center bg-tavern-wood p-4">
-      <div class="bg-midnight-brown/90 rounded-xl p-5 sm:p-8 max-w-md w-full shadow-2xl text-scroll-beige">
-        <h2 class="text-2xl font-medieval font-bold mb-3 text-center">Atualização dos termos</h2>
+    <div class="min-h-dvh flex items-start sm:items-center justify-center bg-tavern-wood px-4 py-8 sm:py-12">
+      <div class="w-full max-w-lg bg-scroll-beige border-2 border-brass-accent/50 rounded-xl p-5 sm:p-8 text-midnight-brown shadow-[0_8px_32px_rgba(28,15,10,0.35)]">
+        <h1 class="font-medieval text-2xl sm:text-3xl font-bold mb-3 text-center">Atualização dos termos</h1>
 
         @if (carregando()) {
-          <p class="text-sm text-scroll-beige/70 text-center">Carregando...</p>
+          <p class="text-sm text-midnight-brown/70 text-center">Carregando...</p>
         } @else {
-          <p class="text-sm text-scroll-beige/80 leading-relaxed mb-4">
+          <p class="text-sm text-midnight-brown/80 leading-relaxed mb-5">
             Para continuar usando o DTavern, confira e aceite a versão atual dos documentos abaixo.
           </p>
 
@@ -35,21 +35,21 @@ import { destinoSeguro } from '../../config/aceite-documentos.guard';
           />
 
           @if (erro()) {
-            <p class="mt-3 text-sm text-red-300" role="alert">{{ erro() }}</p>
+            <p class="mt-4 text-sm text-red-800" role="alert">{{ erro() }}</p>
           }
 
           <button
             type="button"
             (click)="aceitar()"
             [disabled]="enviando()"
-            class="mt-4 w-full min-h-[44px] px-6 py-3 bg-candlelight-gold text-tavern-wood font-semibold rounded-lg hover:bg-candlelight-gold/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            class="mt-5 w-full min-h-[44px] px-6 py-3 bg-candlelight-gold text-midnight-brown font-semibold rounded-lg border border-brass-accent/60 md:hover:bg-warm-amber transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {{ enviando() ? 'Registrando...' : 'Aceitar e continuar' }}
           </button>
           <button
             type="button"
             (click)="sair()"
-            class="mt-3 w-full min-h-[44px] px-6 py-2 text-sm text-scroll-beige/70 hover:text-candlelight-gold"
+            class="mt-2 w-full min-h-[44px] px-6 py-2 text-sm text-midnight-brown/70 underline md:hover:text-brass-accent"
           >
             Agora não, sair da conta
           </button>
