@@ -60,7 +60,7 @@ app.config.ts  providers globais (router, http, interceptor, zoneless)
 
 | Service | Responsabilidade |
 |---------|------------------|
-| `auth.service.ts` | Login/logout/reset via Firebase; cadastro (`POST /usuarios`); estado do usuario (token em memoria) |
+| `auth.service.ts` | Login/logout/reset via Firebase; cadastro (`POST /client/usuarios`, que cria o login no backend; depois entra e envia a confirmacao); estado do usuario (token em memoria) |
 | `artesao.service.ts` | Lojas: buscar por dominio, loja da conta (`getMeLoja` = `GET /lojas/me`), criar, editar (`/lojas`, `/client/lojas`) |
 | `cliente.service.ts` | Comprador: criar, perfil (`me`), biblioteca (`/clientes`, `/client/clientes`) |
 | `produto.service.ts` | Produtos: CRUD, comprar, downloads, upload de arquivos (preview/conteudo) (`/produtos`, `/client/produtos`) |

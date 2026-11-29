@@ -18,7 +18,9 @@ export const aceitePendenteInterceptor: HttpInterceptorFn = (req, next) => {
         erro.error?.codigoErro === 'ACEITE_PENDENTE' &&
         !router.url.startsWith(ROTA_ACEITE_DOCUMENTOS)
       ) {
-        router.navigateByUrl(urlTelaDeAceite(router, router.url));
+        // Durante uma navegação, router.url ainda é a página anterior: usa o destino dela.
+        const destino = router.getCurrentNavigation()?.finalUrl;
+        router.navigateByUrl(urlTelaDeAceite(router, destino ? router.serializeUrl(destino) : router.url));
       }
       return throwError(() => erro);
     })

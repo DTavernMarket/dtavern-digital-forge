@@ -236,6 +236,10 @@ export class CadastroComponent implements OnInit {
   readonly dataMaxima = dataLocalDeHoje();
 
   ngOnInit(): void {
+    this.carregarDocumentos();
+  }
+
+  private carregarDocumentos(): void {
     this.documentosLegaisService.vigentes().subscribe({
       next: (documentos) => this.documentosVigentes.set(documentos),
       error: () => {
@@ -293,6 +297,11 @@ export class CadastroComponent implements OnInit {
       },
       error: (error) => {
         const corpo = error?.error;
+        if (corpo?.codigoErro === 'ACEITE_OBRIGATORIO') {
+          // Os documentos mudaram com a página aberta: mostra as versões atuais e pede o aceite de novo.
+          this.aceitouDocumentos.set(false);
+          this.carregarDocumentos();
+        }
         this.errorMessage = corpo?.detalhes
           || corpo?.mensagem
           || corpo?.message

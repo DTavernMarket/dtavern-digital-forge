@@ -12,6 +12,9 @@ import { DocumentoLegal } from '../../models/documento-legal.model';
  *
  * Os links abrem em nova aba para não perder o que já foi preenchido.
  */
+/** Contador para gerar ids únicos por instância do componente. */
+let proximaInstancia = 0;
+
 @Component({
   selector: 'app-aceite-documentos',
   standalone: true,
@@ -25,7 +28,7 @@ import { DocumentoLegal } from '../../models/documento-legal.model';
           [disabled]="desabilitado()"
           required
           class="mt-0.5 h-5 w-5 shrink-0 accent-brass-accent cursor-pointer"
-          aria-describedby="aviso-conteudo-terceiros ciencia-privacidade"
+          [attr.aria-describedby]="idAviso + (incluiPrivacidade() ? ' ' + idPrivacidade : '')"
         />
         <span class="text-sm leading-relaxed">
           Li e aceito os
@@ -38,13 +41,13 @@ import { DocumentoLegal } from '../../models/documento-legal.model';
       </label>
 
       <div class="mt-2 pl-8 space-y-1.5 text-xs leading-relaxed text-midnight-brown/70">
-        <p id="aviso-conteudo-terceiros">
+        <p [id]="idAviso">
           É proibido publicar ou vender conteúdo que viole direitos autorais, marcas ou licenças de terceiros.
           Produtos podem ser suspensos ou removidos, e contas podem ser suspensas ou encerradas conforme os
           documentos da plataforma.
         </p>
         @if (incluiPrivacidade()) {
-          <p id="ciencia-privacidade">
+          <p [id]="idPrivacidade">
             A
             <a [href]="link('politica-privacidade')" target="_blank" rel="noopener" class="underline md:hover:text-brass-accent">Política de Privacidade</a>
             explica quais dados pessoais tratamos e por quê. {{ textoCiencia() }}
@@ -58,6 +61,11 @@ import { DocumentoLegal } from '../../models/documento-legal.model';
   `
 })
 export class AceiteDocumentosComponent {
+  /** Ids únicos por instância, para o aria-describedby não colidir se houver dois blocos na página. */
+  private readonly instancia = ++proximaInstancia;
+  readonly idAviso = `aceite-aviso-${this.instancia}`;
+  readonly idPrivacidade = `aceite-privacidade-${this.instancia}`;
+
   /** Versões a aceitar (no cadastro, todas as vigentes; no login, só as pendentes). */
   documentos = input<DocumentoLegal[]>([]);
   /** Texto da ciência da Política de Privacidade. */
