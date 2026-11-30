@@ -5,7 +5,6 @@ import {
   EmailAuthProvider,
   applyActionCode,
   confirmPasswordReset,
-  createUserWithEmailAndPassword,
   onAuthStateChanged,
   reauthenticateWithCredential,
   sendEmailVerification,
@@ -13,7 +12,6 @@ import {
   signInWithEmailAndPassword,
   signOut,
   updatePassword,
-  updateProfile,
   verifyBeforeUpdateEmail,
   User as FirebaseUser
 } from 'firebase/auth';
@@ -165,34 +163,39 @@ export class AuthService {
     username: string,
     dataNascimento: string,
     email: string,
-    password: string
+    password: string,
+    documentosAceitos: number[]
   ): Observable<void> {
     const emailLimpo = email.trim();
     const usernameLimpo = sanitizarUsername(username);
     const nomeCompletoLimpo = nomeCompleto.trim();
 
-    return from(createUserWithEmailAndPassword(auth, emailLimpo, password)).pipe(
-      switchMap((cred) => from(updateProfile(cred.user, { displayName: usernameLimpo })).pipe(
-        switchMap(() => from(cred.user.getIdToken(true))),
+    // 1) O backend valida tudo (aceite, username, e-mail) ANTES de criar o login no Firebase,
+    //    grava a conta e os aceites, e desfaz o login se algo falhar. Assim não sobra login
+    //    sem conta quando o cadastro é recusado.
+    return this.http.post<void>(`${environment.apiBaseUrl}/client/usuarios`, {
+      nomeCompleto: nomeCompletoLimpo,
+      username: usernameLimpo,
+      dataNascimento,
+      email: emailLimpo,
+      senha: password,
+      // Ids das versões vigentes dos documentos legais aceitas no formulário
+      documentosAceitos
+    }).pipe(
+      // 2) Conta criada: entra com o login novo e envia o e-mail de confirmação.
+      switchMap(() => from(signInWithEmailAndPassword(auth, emailLimpo, password))),
+      switchMap((cred) => from(cred.user.getIdToken(true)).pipe(
         switchMap((token) => {
-          const user: User = {
+          this.idTokenSubject.next(token);
+          this.currentUserSubject.next({
             uid: cred.user.uid,
             email: cred.user.email || emailLimpo,
-            displayName: usernameLimpo
-          };
-          this.idTokenSubject.next(token);
-          this.currentUserSubject.next(user);
-
+            displayName: cred.user.displayName || usernameLimpo
+          });
           return from(sendEmailVerification(cred.user, {
             url: this.urlDaAplicacao('/login'),
             handleCodeInApp: true
-          })).pipe(
-            switchMap(() => this.http.post<void>(`${environment.apiBaseUrl}/usuarios`, {
-              nomeCompleto: nomeCompletoLimpo,
-              username: usernameLimpo,
-              dataNascimento
-            }))
-          );
+          }));
         })
       ))
     );
