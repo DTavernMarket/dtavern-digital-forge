@@ -15,6 +15,7 @@ import { MinhaLojaComponent } from './pages/conta/minha-loja.component';
 import { CriarLojaComponent } from './pages/criar-loja/criar-loja.component';
 import { authGuard } from './config/auth.guard';
 import { aceiteDocumentosGuard } from './config/aceite-documentos.guard';
+import { emailConfirmadoGuard } from './config/email-confirmado.guard';
 
 export const routes: Routes = [
   { path: '', component: PaginaInicialComponent },
@@ -41,7 +42,7 @@ export const routes: Routes = [
   { path: 'recuperar-senha', component: RecuperarSenhaComponent },
   { path: 'redefinir-senha', component: RedefinirSenhaComponent },
   { path: 'aceitar-documentos', component: AceitarDocumentosComponent, canActivate: [authGuard] },
-  { path: 'criar-loja', component: CriarLojaComponent, canActivate: [authGuard, aceiteDocumentosGuard] },
+  { path: 'criar-loja', component: CriarLojaComponent, canActivate: [authGuard, emailConfirmadoGuard, aceiteDocumentosGuard] },
   {
     path: 'conta',
     component: ContaLayoutComponent,

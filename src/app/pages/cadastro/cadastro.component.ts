@@ -5,7 +5,6 @@ import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { getFirebaseErrorMessage } from '../../models/firebase-error-handler';
 import { MENSAGEM_USERNAME, sanitizarUsername, usernameValido } from '../../models/username';
-import { consumirIntencaoCriarLoja } from '../../models/intencao-criar-loja';
 import { AceiteDocumentosComponent } from '../../components/aceite-documentos/aceite-documentos.component';
 import { DocumentoLegal } from '../../models/documento-legal.model';
 import { DocumentosLegaisService } from '../../services/documentos-legais.service';
@@ -289,10 +288,8 @@ export class CadastroComponent implements OnInit {
     this.loading.set(true);
     this.authService.cadastrar(nomeCompleto, username, dataNascimento, email, this.password, documentosAceitos).subscribe({
       next: () => {
-        if (consumirIntencaoCriarLoja()) {
-          this.router.navigate(['/criar-loja']);
-          return;
-        }
+        // Primeiro confirma o e-mail. Quem veio para criar loja mantém a intenção guardada:
+        // o login depois da confirmação leva direto para /criar-loja.
         this.router.navigate(['/confirmar-conta'], { queryParams: { email } });
       },
       error: (error) => {

@@ -1,4 +1,6 @@
 // src/app/models/auth.model.ts
+import { LinkSocial } from './identidade-loja';
+
 export interface LoginRequest {
   email: string;
   password: string;
@@ -20,6 +22,9 @@ export interface MeResponseLoja {
   dataCriacaoConta?: string | null;
   ativo?: boolean;
   dataCriacao?: string | null;
+  urlLogo?: string | null;
+  urlBanner?: string | null;
+  links?: LinkSocial[];
 
 }
 
@@ -32,13 +37,4 @@ export interface MeResponseCliente {
   dataNascimento: string;
   dataCriacaoConta: string;
 
-}
-
-export interface EditarLojaRequest {
-
-  nome: string;
-  dominio: string;
-  resumo: string;
-  descricao: string;
-  especialidades: string[];
 }
