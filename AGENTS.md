@@ -1,38 +1,45 @@
 # dtavern-digital-forge - Frontend (Angular)
 
 SPA do marketplace DTavern. Consome a API Quarkus em `dtavern-server`.
+Visao geral, roadmap e conta de teste no `AGENTS.md` da raiz do monorepo.
 
 ## Stack e padroes
 
 - **Angular 20.3** com componentes **standalone** (sem NgModules) e **bootstrap** via
   `bootstrapApplication` (`src/main.ts`).
 - **Change detection zoneless** (`provideZonelessChangeDetection`); use **signals** para estado.
-- **HTTP** com `withFetch()` + interceptor funcional. Templates em sua maioria **inline** (poucos `.html`/`.css` por componente).
-- **Estilo:** Tailwind CSS 3.4 (tema medieval/taverna - cores `tavern-wood`, `candlelight-gold`,
-  etc. em `tailwind.config.js`); CSS global em `src/styles.css`. **PrimeNG** esta instalado, mas
-  nenhuma pagina atual usa (o unico uso era a `pagina-explorar`, removida).
+- **HTTP** com `withFetch()` + interceptors funcionais (`authInterceptor`, `aceitePendenteInterceptor`,
+  registrados em `app.config.ts`). Templates em sua maioria **inline**.
+- **Estilo:** Tailwind CSS 3.4 (tema medieval/taverna em `tailwind.config.js`: `tavern-wood`,
+  `candlelight-gold`, `brass-accent`, `warm-amber`, `scroll-beige`, `midnight-brown`, `stone-gray`...);
+  CSS global em `src/styles.css`. **PrimeNG** esta instalado, mas nenhuma pagina usa.
 - **Auth:** Firebase (email/senha). Token JWT mantido **so em memoria** (BehaviorSubject), nao em localStorage.
 
-## Como rodar
+## Como rodar e testar
 
 ```bash
-ng serve            # dev, porta 4200, aponta para http://localhost:8080/api/v1
-ng build            # build de producao
+ng serve                                   # dev, porta 4200, aponta para http://localhost:8080/api/v1
+ng build                                   # build de producao
+ng test --watch=false --browsers=ChromeHeadless   # o CI roda ng build + este comando
 ```
 
-Ambientes em `src/environment/`: `environment.ts` (dev), `environment.hml.ts` (homolog),
-`environment.prod.ts` (prod). `apiBaseUrl` e `firebaseConfig` vivem ali. Substituicao definida em `angular.json`.
+Ambientes em `src/environment/`: `environment.ts` (dev, Firebase `dtavern-marketplace`),
+`environment.hml.ts` (homolog, Firebase `dtavern-hml`, API no Railway), `environment.prod.ts` (prod).
+`apiBaseUrl` e `firebaseConfig` vivem ali; a substituicao por configuracao (`production`, `hml`) esta no `angular.json`.
 
 ## Estrutura de `src/app/`
 
 ```
-config/        auth.guard.ts, loja-owner.guard.ts, auth.interceptor.ts, firebase.config.ts
-models/        auth, produto, artesao, cliente, venda, pagamento, arquivo-produto, carrinho, firebase-error-handler
-services/      auth, artesao, cliente, produto, categoria-produto
-pages/         paginas roteaveis (uma pasta por pagina)
-components/    componentes reutilizaveis (navbar, rodape, hero, dialogs, inputs, etc.)
+config/        auth.guard, email-confirmado.guard, aceite-documentos.guard, loja-owner.guard (sem uso), auth.interceptor,
+               aceite-pendente.interceptor, firebase.config
+models/        auth, artesao, produto, documento-legal, dominio-loja, username, intencao-criar-loja,
+               firebase-error-handler; legados: cliente, venda, pagamento, carrinho, arquivo-produto
+services/      auth, conta, artesao, documentos-legais, categoria-produto; legados: cliente, produto
+pages/         paginas (uma pasta por pagina; nem todas estao nas rotas, ver "Codigo legado")
+components/    reutilizaveis: barra-navegacao, rodape, menu-lateral-conta, aceite-documentos, botao-padrao,
+               input-customizado, select-customizado, dialog-confirmacao, secoes da pagina inicial
 app.routes.ts  definicao de rotas
-app.config.ts  providers globais (router, http, interceptor, zoneless)
+app.config.ts  providers globais (router, http + interceptors, zoneless, animations)
 ```
 
 > Guards e interceptors ficam em `config/` (nao ha pastas `guards/`/`interceptors/`).
@@ -42,47 +49,80 @@ app.config.ts  providers globais (router, http, interceptor, zoneless)
 | Rota | Componente | Guard |
 |------|------------|-------|
 | `` | `PaginaInicialComponent` | - |
-| `sobre`, `termos-uso`, `politica-privacidade` | paginas institucionais | - |
+| `sobre` | `PaginaSobreComponent` | - |
+| `termos-uso`, `politica-propriedade-intelectual`, `politica-privacidade` | `PaginaDocumentoLegalComponent` (texto e versao vem da API; `data.slug` na rota) | - |
 | `login`, `cadastro`, `confirmar-conta`, `recuperar-senha`, `redefinir-senha` | autenticacao | - |
-| `criar-loja` | `CriarLojaComponent` | `authGuard` |
-| `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` | `authGuard` |
+| `aceitar-documentos` | `AceitarDocumentosComponent` (aceite bloqueante de versao nova) | `authGuard` |
+| `criar-loja` | `CriarLojaComponent` | `authGuard`, `emailConfirmadoGuard` (sem e-mail confirmado -> `/confirmar-conta`), `aceiteDocumentosGuard` |
+| `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` (sem loja, oferece `/criar-loja`) | `authGuard`, `aceiteDocumentosGuard` |
 | `em-desenvolvimento` | `PaginaEmDesenvolvimentoComponent` | - |
 | `**` | redireciona para `em-desenvolvimento` | - |
 
-> Paginas antigas fora das rotas (`pagina-explorar`, `meu-perfil`, `loja-artesao`, `gerenciar-produtos`,
-> `secao-artesoes`, `dialog-editar-loja`) foram removidas junto com a listagem de lojas e o upload de
-> foto de perfil/header no backend. Ainda existem links para `/explorar` e `/lojas/:dominio/...`
-> que caem em `em-desenvolvimento`.
+A pagina publica da loja vira `/artesao/{endereco}` na F1.2 e a do produto chega na F1.5.
 
 ## Services -> endpoints
 
 | Service | Responsabilidade |
 |---------|------------------|
-| `auth.service.ts` | Login/logout/reset via Firebase; registro de comprador; `verifyToken`; estado do usuario (token + claims em memoria) |
-| `artesao.service.ts` | Lojas: buscar por dominio, criar, editar, verificar dono (`/lojas`, `/client/lojas`) |
-| `cliente.service.ts` | Comprador: criar, perfil (`me`), biblioteca (`/clientes`, `/client/clientes`) |
-| `produto.service.ts` | Produtos: CRUD, comprar, downloads, upload de arquivos (preview/conteudo) (`/produtos`, `/client/produtos`) |
-| `categoria-produto.service.ts` | Lista categorias (`/categorias-produtos`) |
+| `auth.service.ts` | Login/logout/reset via Firebase; cadastro (`POST /client/usuarios`, que cria o login no backend; depois entra e envia a confirmacao); estado do usuario (token em memoria) |
+| `conta.service.ts` | Minha conta: `GET/PUT/DELETE /usuarios/me`, `POST /usuarios/email/disponivel`, `POST /usuarios/email/sincronizar` |
+| `artesao.service.ts` | Loja: `GET /lojas/me` (`getMeLoja`: 200 = tem loja, 404 = nao tem), `POST /lojas`, `GET /lojas/dominio/disponivel`, `PATCH /lojas/editar-loja`, `PUT/DELETE /lojas/me/{logo|banner}`, `PUT /lojas/me/links`, `DELETE /lojas/deletar-loja`, `/client/lojas/{dominio}` (+ `/sobre`), `GET /lojas/{dominio}/todos-produtos`; `GET /lojas/vendas` e legado (501) |
+| `documentos-legais.service.ts` | `GET /client/documentos-legais` (+ `/{slug}`), `GET /usuarios/me/aceites-pendentes`, `POST /usuarios/me/aceites` |
+| `categoria-produto.service.ts` | `GET /categorias-produtos` |
+| `produto.service.ts` (legado) | CRUD, upload e download de produto, compra. Ainda passa nome normalizado onde o backend espera `idProduto` |
+| `cliente.service.ts` (legado) | Biblioteca e pedidos (501) e `/clientes/me` (removido no backend) |
 
 ## Autenticacao no cliente
 
 1. `firebase.config.ts` inicializa o Firebase; login emite o ID Token (JWT).
-2. `auth.service.ts` guarda usuario+token em memoria e expoe `initialized$`, roles e `dominio` (custom claims).
+2. `auth.service.ts` guarda usuario+token em memoria e expoe `initialized$`. Nao ha roles nem claims:
+   se a conta tem loja e o que `GET /lojas/me` responder.
 3. `auth.interceptor.ts` injeta `Authorization: Bearer <token>` nas requisicoes apos a inicializacao.
-4. `auth.guard.ts` protege rotas autenticadas; `loja-owner.guard.ts` valida se o usuario e dono da loja (via `artesao.service.verifyOwner`).
+4. `auth.guard.ts` protege rotas autenticadas. Guard e so navegacao: quem garante a permissao e o
+   backend (403 `ACESSO_NEGADO`). `loja-owner.guard.ts` (sem loja -> `/criar-loja`; `:dominio` de outra
+   loja -> `/conta/loja`) existe, mas nenhuma rota usa hoje; serve para as rotas de gestao da Fase 1.
+5. **Documentos legais:** o cadastro usa `app-aceite-documentos` (caixa nunca pre-marcada) e envia
+   os ids das versoes vigentes em `documentosAceitos` (em `ACEITE_OBRIGATORIO`, recarrega as versoes).
+   Conta com versao nova pendente vai para `/aceitar-documentos` (no login, pelo `aceiteDocumentosGuard`
+   e pelo `aceite-pendente.interceptor`, que reage ao 403 `ACEITE_PENDENTE` e guarda a URL de volta).
+   **Nao edite o texto dos documentos no front**: ele vem da tabela `documento_legal`; versao nova =
+   migration no backend.
+6. Quem clica em "criar loja" sem estar logado tem a intencao guardada (`models/intencao-criar-loja.ts`,
+   localStorage). O cadastro sempre leva a `/confirmar-conta`; o login depois da confirmacao consome a
+   intencao e abre `/criar-loja`. Criar loja exige e-mail confirmado (backend: 403 `EMAIL_NAO_CONFIRMADO`).
+7. `AuthService.getCurrentToken()` emite o token atual **uma vez** (`take(1)`): os services montam cada
+   requisicao em cima dele. Se voltasse a emitir, toda renovacao do token repetiria requisicoes de telas ja
+   fechadas.
+
+## Codigo legado (e quando muda)
+
+Paginas que existem em `pages/` mas **nao estao nas rotas** (usam o contrato antigo; refaca sobre os
+endpoints atuais em vez de so religar):
+
+| O que | Fase |
+|-------|------|
+| `pages/cadastro-produto/`, `produto.service.ts` (CRUD/upload por nome) | F1.3 / F1.4 |
+| `pages/produto-detalhe/` (+ `comprarProduto`, `pagamento.model.ts`) | F1.5 / F2.3 |
+| `pages/biblioteca/`, `cliente.service.ts`, `venda.model.ts` | F3.2 |
+| `pages/minha-conta-pedidos/` | F3.3 |
+| `pages/minha-loja-vendas/`, `artesao.service.ts#listarVendasDaLoja` | F3.4 |
+| `pages/onboarding-artesao/` (substituida por `criar-loja`), `pages/pagina-nao-encontrada/`, `carrinho.model.ts`, `cliente.model.ts`, `arquivo-produto.model.ts`, PrimeNG | F5.1 (remover) |
+
+Links que hoje caem em `/em-desenvolvimento`: "Minha biblioteca" da navbar (`/biblioteca`, F3.2) e os
+`/lojas/:dominio/...` e `/explorar` das paginas legadas.
 
 ## Pegadinhas conhecidas
 
-- `environment.prod.ts` nao define `firebaseConfig`.
-- `deleteComprador` (`auth.service.ts`) usa URL hardcoded em vez de `environment.apiBaseUrl`.
-- `carrinho.model.ts` parece legado (fluxo atual e compra direta, sem carrinho).
+- `environment.prod.ts` tem `apiBaseUrl` de exemplo (`api.exemplo.com`) e o Firebase de dev
+  (`dtavern-marketplace`). Os dois mudam quando o projeto Firebase de producao for criado (F5.3).
+- Rota desconhecida nao da 404: cai em `/em-desenvolvimento`.
 
 ## Responsividade (mobile-first)
 
 - Escreva classes Tailwind **mobile-first**: base = celular (~375px), depois `sm:`/`md:`/`lg:`.
   Paginas devem rodar sem scroll horizontal de 375px a 1280px+.
 - **Navbar** (`barra-navegacao`): abaixo de `lg` (1024px) mostra so logo + hamburguer, que abre
-  um drawer (`#menu-mobile`) com todos os links do usuario por role. Ao adicionar um link no
+  um drawer (`#menu-mobile`) com os links do usuario. Ao adicionar um link no
   dropdown de perfil desktop, adicione tambem no drawer.
 - `styles.css` forca `font-size: 16px` em `input`/`select`/`textarea` abaixo de 640px (evita
   zoom automatico no iOS) e aplica `overflow-x: clip` em `html, body`.

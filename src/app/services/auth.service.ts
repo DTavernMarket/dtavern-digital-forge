@@ -5,7 +5,6 @@ import {
   EmailAuthProvider,
   applyActionCode,
   confirmPasswordReset,
-  createUserWithEmailAndPassword,
   onAuthStateChanged,
   reauthenticateWithCredential,
   sendEmailVerification,
@@ -13,14 +12,13 @@ import {
   signInWithEmailAndPassword,
   signOut,
   updatePassword,
-  updateProfile,
   verifyBeforeUpdateEmail,
   User as FirebaseUser
 } from 'firebase/auth';
 import { BehaviorSubject, Observable, from, of, throwError } from 'rxjs';
-import { filter, map, switchMap, tap, catchError } from 'rxjs/operators';
+import { filter, map, switchMap, take, tap, catchError } from 'rxjs/operators';
 import { auth } from '../config/firebase.config';
-import { AuthResponse, User } from '../models/auth.model';
+import { User } from '../models/auth.model';
 import { environment } from '../../environment/environment';
 import { sanitizarUsername } from '../models/username';
 
@@ -34,7 +32,6 @@ export interface SessaoLogin {
 })
 export class AuthService {
   private http = inject(HttpClient);
-  private readonly API_URL = `${environment.apiBaseUrl}/auth`;
 
   private currentUserSubject = new BehaviorSubject<User | null>(null);
   currentUser$ = this.currentUserSubject.asObservable();
@@ -62,7 +59,6 @@ export class AuthService {
       if (firebaseUser) {
         try {
           // Forçar refresh do token para garantir que está válido e atualizado
-          // (incluindo custom claims como roles)
           // O parâmetro true força a obtenção de um novo token do servidor
           const token = await firebaseUser.getIdToken(true);
 
@@ -167,34 +163,39 @@ export class AuthService {
     username: string,
     dataNascimento: string,
     email: string,
-    password: string
+    password: string,
+    documentosAceitos: number[]
   ): Observable<void> {
     const emailLimpo = email.trim();
     const usernameLimpo = sanitizarUsername(username);
     const nomeCompletoLimpo = nomeCompleto.trim();
 
-    return from(createUserWithEmailAndPassword(auth, emailLimpo, password)).pipe(
-      switchMap((cred) => from(updateProfile(cred.user, { displayName: usernameLimpo })).pipe(
-        switchMap(() => from(cred.user.getIdToken(true))),
+    // 1) O backend valida tudo (aceite, username, e-mail) ANTES de criar o login no Firebase,
+    //    grava a conta e os aceites, e desfaz o login se algo falhar. Assim não sobra login
+    //    sem conta quando o cadastro é recusado.
+    return this.http.post<void>(`${environment.apiBaseUrl}/client/usuarios`, {
+      nomeCompleto: nomeCompletoLimpo,
+      username: usernameLimpo,
+      dataNascimento,
+      email: emailLimpo,
+      senha: password,
+      // Ids das versões vigentes dos documentos legais aceitas no formulário
+      documentosAceitos
+    }).pipe(
+      // 2) Conta criada: entra com o login novo e envia o e-mail de confirmação.
+      switchMap(() => from(signInWithEmailAndPassword(auth, emailLimpo, password))),
+      switchMap((cred) => from(cred.user.getIdToken(true)).pipe(
         switchMap((token) => {
-          const user: User = {
+          this.idTokenSubject.next(token);
+          this.currentUserSubject.next({
             uid: cred.user.uid,
             email: cred.user.email || emailLimpo,
-            displayName: usernameLimpo
-          };
-          this.idTokenSubject.next(token);
-          this.currentUserSubject.next(user);
-
+            displayName: cred.user.displayName || usernameLimpo
+          });
           return from(sendEmailVerification(cred.user, {
             url: this.urlDaAplicacao('/login'),
             handleCodeInApp: true
-          })).pipe(
-            switchMap(() => this.http.post<void>(`${environment.apiBaseUrl}/usuarios`, {
-              nomeCompleto: nomeCompletoLimpo,
-              username: usernameLimpo,
-              dataNascimento
-            }))
-          );
+          }));
         })
       ))
     );
@@ -344,21 +345,6 @@ export class AuthService {
   }
 
   /**
-   * Verificar token no backend
-   */
-  verifyToken(token: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(
-      `${this.API_URL}/verify`,
-      {},
-      {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      }
-    );
-  }
-
-  /**
    * Retorna o usuário atual de forma síncrona (valor atual do BehaviorSubject)
    * Útil para guards e verificações rápidas
    */
@@ -376,73 +362,21 @@ export class AuthService {
     ) as Observable<User>;
   }
 
+  /**
+   * Token atual, uma vez só (completa). Cada chamada HTTP monta a requisição em cima dele:
+   * se continuasse emitindo, toda renovação do token repetiria requisições antigas, inclusive
+   * de telas que já foram fechadas (ex.: o GET /lojas/me de /criar-loja levando para /conta/loja).
+   */
   getCurrentToken(): Observable<string> {
     return this.idToken$.pipe(
-      filter(token => token !== null)
+      filter((token): token is string => token !== null),
+      take(1)
     );
   }
 
-  /**
-   * Decodifica o token JWT e retorna os claims
-   */
-  getTokenClaims(): Observable<any> {
-    return this.idToken$.pipe(
-      filter(token => token !== null),
-      map(token => {
-        if (!token) return null;
-        try {
-          // Decodificar o payload do JWT (sem verificar assinatura)
-          const base64Url = token.split('.')[1];
-          const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-          const jsonPayload = decodeURIComponent(
-            atob(base64)
-              .split('')
-              .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-              .join('')
-          );
-          return JSON.parse(jsonPayload);
-        } catch (error) {
-          console.error('Erro ao decodificar token:', error);
-          return null;
-        }
-      })
-    );
-  }
-
-  /**
-   * Obtém a role do usuário a partir dos claims do token
-   */
-  getUserRole(): Observable<'LOJA' | 'COMPRADOR' | null> {
-    return this.getTokenClaims().pipe(
-      map(claims => {
-        if (!claims || !claims.role) return null;
-        return claims.role as 'LOJA' | 'COMPRADOR';
-      })
-    );
-  }
-
-  /**
-   * Obtém o domínio da loja a partir dos claims do token (se disponível)
-   */
-  getUserDominio(): Observable<string | null> {
-    return this.getTokenClaims().pipe(
-      map(claims => {
-        if (!claims || !claims.dominio) return null;
-        return claims.dominio as string;
-      })
-    );
-  }
-
-  deleteComprador(): Observable<void> {
-    return this.getCurrentToken().pipe(
-      switchMap(token => {
-        return this.http.delete<void>(`http://localhost:8080/api/v1/clientes/deletar-comprador`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-      })
-    );
+  /** O e-mail da conta logada já foi confirmado (link enviado no cadastro). */
+  emailConfirmado(): boolean {
+    return auth.currentUser?.emailVerified ?? false;
   }
 
 }

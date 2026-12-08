@@ -5,6 +5,8 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { getFirebaseErrorMessage } from '../../models/firebase-error-handler';
 import { consumirIntencaoCriarLoja } from '../../models/intencao-criar-loja';
+import { DocumentosLegaisService } from '../../services/documentos-legais.service';
+import { destinoSeguro, urlTelaDeAceite } from '../../config/aceite-documentos.guard';
 
 @Component({
   selector: 'app-login',
@@ -97,6 +99,7 @@ import { consumirIntencaoCriarLoja } from '../../models/intencao-criar-loja';
 })
 export class LoginComponent {
   private authService = inject(AuthService);
+  private documentosLegaisService = inject(DocumentosLegaisService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
@@ -117,17 +120,17 @@ export class LoginComponent {
           return;
         }
 
-        if (consumirIntencaoCriarLoja()) {
-          this.router.navigate(['/criar-loja']);
-          return;
-        }
+        const destino = consumirIntencaoCriarLoja()
+          ? '/criar-loja'
+          : destinoSeguro(this.route.snapshot.queryParamMap.get('returnUrl'));
 
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-        if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
-          this.router.navigateByUrl(returnUrl);
-          return;
-        }
-        this.router.navigate(['/']);
+        // Conta sem o aceite da versão vigente dos documentos legais: aceite bloqueante antes de seguir.
+        this.documentosLegaisService.pendentes().subscribe({
+          next: (pendentes) => this.router.navigateByUrl(
+            pendentes.length > 0 ? urlTelaDeAceite(this.router, destino) : destino
+          ),
+          error: () => this.router.navigateByUrl(destino)
+        });
       },
       error: (error) => {
         this.password = '';

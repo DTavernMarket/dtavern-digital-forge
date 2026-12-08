@@ -4,36 +4,29 @@ import { ArtesaoService } from '../services/artesao.service';
 import { map, take, catchError, of } from 'rxjs';
 
 /**
- * Guard que protege rotas que só o dono da loja pode acessar (ex.: gerenciar-produtos).
- * Obtém o domínio da rota pai (lojas/:dominio) e verifica se o usuário autenticado é o dono.
- * Deve ser usado junto com authGuard: canActivate: [authGuard, lojaOwnerGuard]
+ * Protege rotas de gestão da loja. Deve ser usado junto com authGuard:
+ * canActivate: [authGuard, lojaOwnerGuard]
+ *
+ * O papel vem dos dados, não do token: consulta a loja ativa da conta (GET /lojas/me).
+ * - Sem loja: leva para /criar-loja.
+ * - Rota com :dominio de outra loja: leva para /conta/loja (a loja da própria conta).
+ *
+ * É só conveniência de navegação: quem garante a permissão é o backend (403).
  */
-export const lojaOwnerGuard: CanActivateFn = (
-  route: ActivatedRouteSnapshot
-) => {
+export const lojaOwnerGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const router = inject(Router);
   const artesaoService = inject(ArtesaoService);
 
-  // Tentar obter o domínio tanto na própria rota quanto no pai (dependendo da configuração das rotas)
-  const dominio = route.paramMap.get('dominio') ?? route.parent?.paramMap.get('dominio');
+  const dominioDaRota = route.paramMap.get('dominio') ?? route.parent?.paramMap.get('dominio');
 
-  if (!dominio) {
-    router.navigate(['/']);
-    return false;
-  }
-
-  return artesaoService.verifyOwner(dominio).pipe(
+  return artesaoService.getMeLoja().pipe(
     take(1),
-    map((isOwner) => {
-      if (isOwner) {
+    map((loja) => {
+      if (!dominioDaRota || dominioDaRota === loja.dominio) {
         return true;
       }
-      router.navigate(['/lojas', dominio]);
-      return false;
+      return router.createUrlTree(['/conta/loja']);
     }),
-    catchError(() => {
-      router.navigate(['/lojas', dominio]);
-      return of(false);
-    })
+    catchError(() => of(router.createUrlTree(['/criar-loja'])))
   );
 };

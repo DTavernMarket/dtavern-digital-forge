@@ -82,6 +82,7 @@ import { ArtesaoService } from '../../services/artesao.service';
             </div>
             <div class="rodape__legal-links">
               <a routerLink="/termos-uso" class="rodape__link">Termos de Uso</a>
+              <a routerLink="/politica-propriedade-intelectual" class="rodape__link">Política de Propriedade Intelectual</a>
               <a routerLink="/politica-privacidade" class="rodape__link">Política de Privacidade</a>
             </div>
           </div>

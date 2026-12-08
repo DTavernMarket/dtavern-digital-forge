@@ -3,10 +3,11 @@ import { computed, Injectable, signal, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, firstValueFrom, take } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
-import { Artesao, CadastroLojaRequest, LojaResponse } from '../models/artesao.model';
+import { Artesao, LojaResponse } from '../models/artesao.model';
 import { PagedResult, ProdutoCompleto } from '../models/produto.model';
 import { AuthService } from './auth.service';
-import { EditarLojaRequest, MeResponseLoja } from '../models/auth.model';
+import { MeResponseLoja } from '../models/auth.model';
+import { LinkSocial, TipoImagemLoja } from '../models/identidade-loja';
 import { environment } from '../../environment/environment';
 import { marcarIntencaoCriarLoja } from '../models/intencao-criar-loja';
 import { StatusPagamento, Venda } from '../models/venda.model';
@@ -38,12 +39,9 @@ export class ArtesaoService {
     return {
       dominio: loja.dominio,
       nome: loja.nome,
-      resumo: loja.resumo,
       descricao: loja.descricao,
-      caminhoImagemPerfil: loja.caminhoImagemPerfil,
-      caminhoImagemHeader: loja.caminhoImagemHeader,
-      especialidades: loja.especialidades,
-      quantidadeProdutos: loja.quantidadeProdutos,
+      urlLogo: loja.urlLogo,
+      urlBanner: loja.urlBanner,
     };
   }
 
@@ -79,7 +77,7 @@ export class ArtesaoService {
     return this.lojasCache()
       .filter(loja =>
         loja.nome.toLowerCase().includes(termo.toLowerCase()) ||
-        loja.descricao.toLowerCase().includes(termo.toLowerCase())
+        (loja.descricao ?? '').toLowerCase().includes(termo.toLowerCase())
       )
       .map(loja => this.converterLojaParaArtesao(loja));
   }
@@ -92,10 +90,6 @@ export class ArtesaoService {
     return computed(() => {
       return this.lojasCache().map(loja => this.converterLojaParaArtesao(loja));
     });
-  }
-
-  criarLoja(loja: CadastroLojaRequest): Observable<LojaResponse> {
-    return this.http.post<LojaResponse>(`${this.API_BASE}/client/lojas/register`, loja);
   }
 
   criarLojaDaConta(loja: { nome: string; dominio: string; descricao: string | null }): Observable<MeResponseLoja> {
@@ -125,21 +119,6 @@ export class ArtesaoService {
       next: () => this.router.navigate(['/conta/loja']),
       error: () => this.router.navigate(['/criar-loja'])
     });
-  }
-
-  verifyOwner(dominio: string): Observable<boolean> {
-    return this.authService.getCurrentToken().pipe(
-      switchMap(token => {
-        return this.http.get<boolean>(
-          `${this.API_BASE}/client/lojas/verify-owner/${dominio}`,
-          {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }
-        );
-      })
-    );
   }
 
   getMeLoja(): Observable<MeResponseLoja> {
@@ -188,19 +167,31 @@ export class ArtesaoService {
     );
   }
 
-  editarLoja(editarLojaRequest: EditarLojaRequest): Observable<void> {
+  /** Envia ou troca a logo ou o banner da loja da conta (multipart, campo "arquivo"). */
+  enviarImagemLoja(tipo: TipoImagemLoja, arquivo: File): Observable<MeResponseLoja> {
+    const form = new FormData();
+    form.append('arquivo', arquivo, arquivo.name);
     return this.authService.getCurrentToken().pipe(
-      switchMap(token => {
-        return this.http.patch<void>(
-          `${this.API_BASE}/lojas/editar-loja`,
-          editarLojaRequest,
-          {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }
-        );
-      })
+      switchMap(token => this.http.put<MeResponseLoja>(`${this.API_BASE}/lojas/me/${tipo}`, form, {
+        headers: { Authorization: `Bearer ${token}` }
+      }))
+    );
+  }
+
+  removerImagemLoja(tipo: TipoImagemLoja): Observable<MeResponseLoja> {
+    return this.authService.getCurrentToken().pipe(
+      switchMap(token => this.http.delete<MeResponseLoja>(`${this.API_BASE}/lojas/me/${tipo}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }))
+    );
+  }
+
+  /** Substitui todos os links sociais da loja da conta. */
+  atualizarLinksLoja(links: LinkSocial[]): Observable<MeResponseLoja> {
+    return this.authService.getCurrentToken().pipe(
+      switchMap(token => this.http.put<MeResponseLoja>(`${this.API_BASE}/lojas/me/links`, { links }, {
+        headers: { Authorization: `Bearer ${token}` }
+      }))
     );
   }
 

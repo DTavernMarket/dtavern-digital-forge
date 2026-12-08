@@ -1,9 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MeResponseLoja } from '../../models/auth.model';
 import { DESCRICAO_LOJA_MAXIMA, DOMINIO_MAXIMO, enderecoValido, NOME_LOJA_MAXIMO } from '../../models/dominio-loja';
+import {
+  IMAGEM_LOJA_TIPOS_ACEITOS,
+  LINKS_SOCIAIS,
+  LinkSocial,
+  TipoImagemLoja,
+  TipoLinkSocial,
+  validarImagemLoja,
+  validarLinkSocial
+} from '../../models/identidade-loja';
 import { ArtesaoService } from '../../services/artesao.service';
 
 @Component({
@@ -33,6 +42,18 @@ import { ArtesaoService } from '../../services/artesao.service';
           <p class="text-sm text-red-300">{{ erroGeral() }}</p>
         }
 
+        @if (avisoCriada()) {
+          <div class="card-padrao rounded-xl border-l-4 border-candlelight-gold p-4 sm:p-5" role="status">
+            <p class="font-semibold text-midnight-brown">Sua loja foi criada!</p>
+            <p class="mt-1 text-sm text-midnight-brown/80">
+              Complete a página da loja com um banner e as suas redes sociais, logo abaixo.
+            </p>
+            @if (avisoLogoFalhou()) {
+              <p class="mt-2 text-sm text-red-800">Não foi possível enviar a logo. Tente de novo em Identidade visual.</p>
+            }
+          </div>
+        }
+
         <section>
           <h2 class="mb-4 border-b border-brass-accent/50 pb-2 text-xl font-medieval font-bold tracking-wide text-scroll-beige">Dados da loja</h2>
           <form (ngSubmit)="salvar()" class="card-padrao space-y-4 rounded-xl p-5 sm:p-6" [attr.aria-busy]="carregando()">
@@ -47,6 +68,9 @@ import { ArtesaoService } from '../../services/artesao.service';
               <label class="mb-2 block text-sm text-midnight-brown" for="enderecoLoja">Endereço</label>
               <input id="enderecoLoja" name="enderecoLoja" type="text" [attr.maxlength]="dominioMaximo" [ngModel]="dominio" (ngModelChange)="aoMudarEndereco($event)" [readonly]="carregando()" [class.campo-skeleton]="carregando()" autocapitalize="none" spellcheck="false" class="w-full rounded-lg border border-brass-accent/50 bg-white/60 px-4 py-2 text-midnight-brown" />
               <p class="mt-1 text-xs text-midnight-brown/70">De 1 a 150 caracteres, só com letras minúsculas, números e hífen. Não pode começar nem terminar com hífen. O espaço vira hífen.</p>
+              @if (!carregando() && dominio !== dominioOriginalPublico()) {
+                <p class="mt-2 text-sm text-midnight-brown">Ao trocar o endereço, links antigos da sua loja que você já divulgou deixam de funcionar.</p>
+              }
               @if (!carregando() && dominio && !enderecoValido(dominio)) {
                 <p class="mt-2 text-sm text-red-800">Use só letras minúsculas, números e hífens, sem hífen no início ou no fim.</p>
               }
@@ -67,6 +91,95 @@ import { ArtesaoService } from '../../services/artesao.service';
             }
             <button type="submit" [disabled]="carregando() || salvando() || !dadosAlterados()" class="min-h-[44px] rounded-lg bg-tavern-wood px-6 py-2 font-semibold text-candlelight-gold transition-all duration-200 enabled:cursor-pointer enabled:shadow-sm enabled:hover:-translate-y-0.5 enabled:hover:bg-midnight-brown enabled:hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
               {{ salvando() ? 'Salvando...' : 'Salvar alterações' }}
+            </button>
+          </form>
+        </section>
+
+        <section>
+          <h2 class="mb-4 border-b border-brass-accent/50 pb-2 text-xl font-medieval font-bold tracking-wide text-scroll-beige">Identidade visual</h2>
+          <div class="card-padrao space-y-6 rounded-xl p-5 sm:p-6">
+            @for (tipo of tiposImagem; track tipo) {
+              <div>
+                <span class="mb-2 block text-sm font-semibold text-midnight-brown">{{ tipo === 'logo' ? 'Logo' : 'Banner' }}</span>
+                <div [class]="tipo === 'logo' ? 'flex flex-col gap-4 sm:flex-row sm:items-start' : ''">
+                  <div
+                    class="overflow-hidden rounded-lg border border-brass-accent/50 bg-midnight-brown/10"
+                    [class]="tipo === 'logo' ? 'h-28 w-28 shrink-0' : 'aspect-[3/1] w-full'"
+                    [class.campo-skeleton]="carregando()"
+                  >
+                    @if (urlImagem(tipo)) {
+                      <img [src]="urlImagem(tipo)" [alt]="tipo === 'logo' ? 'Logo da loja' : 'Banner da loja'" class="h-full w-full object-cover" />
+                    } @else if (!carregando()) {
+                      <div class="flex h-full items-center justify-center px-2 text-center text-sm text-midnight-brown/60">{{ tipo === 'logo' ? 'Sem logo' : 'Sem banner' }}</div>
+                    }
+                  </div>
+                  <div [class.mt-2]="tipo === 'banner'">
+                    <p class="text-xs text-midnight-brown/70">
+                      {{ tipo === 'logo' ? 'Quadrada, de preferência 400×400 px ou maior.' : 'Formato 3:1, de preferência 1500×500 px.' }}
+                      JPG, PNG ou WebP, até 5 MB.
+                    </p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                      <label
+                        [attr.for]="'arquivo-' + tipo"
+                        class="inline-flex min-h-[44px] items-center rounded-lg bg-tavern-wood px-5 py-2 text-sm font-semibold text-candlelight-gold"
+                        [class.cursor-pointer]="!imagemOcupada()"
+                        [class.opacity-50]="carregando() || imagemOcupada()"
+                        [class.pointer-events-none]="carregando() || imagemOcupada()"
+                      >
+                        {{ enviandoImagem() === tipo ? 'Enviando...' : (urlImagem(tipo) ? 'Trocar ' : 'Enviar ') + tipo }}
+                      </label>
+                      <input [id]="'arquivo-' + tipo" type="file" class="sr-only" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem(tipo, $event)" />
+                      @if (urlImagem(tipo)) {
+                        <button type="button" (click)="removerImagem(tipo)" [disabled]="imagemOcupada()" class="min-h-[44px] rounded-lg border border-brass-accent/60 px-5 py-2 text-sm text-midnight-brown disabled:opacity-50">
+                          {{ removendoImagem() === tipo ? 'Removendo...' : 'Remover ' + tipo }}
+                        </button>
+                      }
+                    </div>
+                    @if (erroImagem()[tipo]) {
+                      <p class="mt-2 text-sm text-red-800">{{ erroImagem()[tipo] }}</p>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section>
+          <h2 class="mb-4 border-b border-brass-accent/50 pb-2 text-xl font-medieval font-bold tracking-wide text-scroll-beige">Redes sociais</h2>
+          <form (ngSubmit)="salvarLinks()" class="card-padrao space-y-4 rounded-xl p-5 sm:p-6">
+            <p class="text-sm text-midnight-brown/80">Cole o endereço completo, começando com https://. Deixe em branco o que não usar.</p>
+            @for (definicao of definicoesLinks; track definicao.tipo) {
+              <div>
+                <label class="mb-2 block text-sm text-midnight-brown" [attr.for]="'link-' + definicao.tipo">{{ definicao.rotulo }}</label>
+                <input
+                  [id]="'link-' + definicao.tipo"
+                  [name]="'link-' + definicao.tipo"
+                  type="url"
+                  inputmode="url"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  maxlength="500"
+                  [placeholder]="definicao.exemplo"
+                  [ngModel]="links[definicao.tipo]"
+                  (ngModelChange)="links[definicao.tipo] = $event; limparAvisosLinks()"
+                  [readonly]="carregando()"
+                  [class.campo-skeleton]="carregando()"
+                  class="w-full rounded-lg border border-brass-accent/50 bg-white/60 px-4 py-2 text-midnight-brown"
+                />
+                @if (!carregando() && erroDoLink(definicao.tipo)) {
+                  <p class="mt-1 text-sm text-red-800">{{ erroDoLink(definicao.tipo) }}</p>
+                }
+              </div>
+            }
+            @if (mensagemLinks()) {
+              <p class="text-sm text-especialidade-tag">{{ mensagemLinks() }}</p>
+            }
+            @if (erroLinks()) {
+              <p class="text-sm text-red-800">{{ erroLinks() }}</p>
+            }
+            <button type="submit" [disabled]="carregando() || salvandoLinks() || !linksAlterados() || temErroNosLinks()" class="min-h-[44px] rounded-lg bg-tavern-wood px-6 py-2 font-semibold text-candlelight-gold transition-all duration-200 enabled:cursor-pointer enabled:shadow-sm enabled:hover:-translate-y-0.5 enabled:hover:bg-midnight-brown enabled:hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
+              {{ salvandoLinks() ? 'Salvando...' : 'Salvar redes sociais' }}
             </button>
           </form>
         </section>
@@ -145,11 +258,15 @@ import { ArtesaoService } from '../../services/artesao.service';
 export class MinhaLojaComponent implements OnInit {
   private artesaoService = inject(ArtesaoService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   readonly nomeMaximo = NOME_LOJA_MAXIMO;
   readonly dominioMaximo = DOMINIO_MAXIMO;
   readonly descricaoMaxima = DESCRICAO_LOJA_MAXIMA;
   readonly enderecoValido = enderecoValido;
+  readonly tiposAceitos = IMAGEM_LOJA_TIPOS_ACEITOS;
+  readonly tiposImagem: TipoImagemLoja[] = ['banner', 'logo'];
+  readonly definicoesLinks = LINKS_SOCIAIS;
 
   carregando = signal(true);
   salvando = signal(false);
@@ -160,6 +277,18 @@ export class MinhaLojaComponent implements OnInit {
   erroExclusao = signal('');
   mensagemDados = signal('');
   erroDados = signal('');
+  avisoCriada = signal(false);
+  avisoLogoFalhou = signal(false);
+  enviandoImagem = signal<TipoImagemLoja | null>(null);
+  removendoImagem = signal<TipoImagemLoja | null>(null);
+  erroImagem = signal<Partial<Record<TipoImagemLoja, string>>>({});
+  salvandoLinks = signal(false);
+  mensagemLinks = signal('');
+  erroLinks = signal('');
+  dominioOriginalPublico = signal('');
+
+  links: Record<TipoLinkSocial, string> = linksVazios();
+  private linksOriginais: Record<TipoLinkSocial, string> = linksVazios();
 
   nome = '';
   dominio = '';
@@ -170,7 +299,105 @@ export class MinhaLojaComponent implements OnInit {
   private descricaoOriginal = '';
 
   ngOnInit() {
+    const params = this.route.snapshot.queryParamMap;
+    this.avisoCriada.set(params.has('criada'));
+    this.avisoLogoFalhou.set(params.get('logo') === 'falhou');
     this.carregar();
+  }
+
+  urlImagem(tipo: TipoImagemLoja): string | null {
+    const loja = this.loja();
+    return (tipo === 'logo' ? loja?.urlLogo : loja?.urlBanner) ?? null;
+  }
+
+  imagemOcupada(): boolean {
+    return this.enviandoImagem() !== null || this.removendoImagem() !== null;
+  }
+
+  aoEscolherImagem(tipo: TipoImagemLoja, evento: Event) {
+    const input = evento.target as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    input.value = '';
+    if (!arquivo || this.imagemOcupada()) {
+      return;
+    }
+    const erro = validarImagemLoja(arquivo, tipo);
+    this.definirErroImagem(tipo, erro ?? '');
+    if (erro) {
+      return;
+    }
+    this.enviandoImagem.set(tipo);
+    this.artesaoService.enviarImagemLoja(tipo, arquivo).subscribe({
+      next: (loja) => {
+        this.atualizarImagens(loja);
+        this.enviandoImagem.set(null);
+        if (tipo === 'logo') {
+          this.avisoLogoFalhou.set(false);
+        }
+      },
+      error: (erro: HttpErrorResponse) => {
+        this.enviandoImagem.set(null);
+        this.definirErroImagem(tipo, erro.error?.mensagem || 'Não foi possível enviar a imagem.');
+      }
+    });
+  }
+
+  removerImagem(tipo: TipoImagemLoja) {
+    if (this.imagemOcupada()) {
+      return;
+    }
+    this.definirErroImagem(tipo, '');
+    this.removendoImagem.set(tipo);
+    this.artesaoService.removerImagemLoja(tipo).subscribe({
+      next: (loja) => {
+        this.atualizarImagens(loja);
+        this.removendoImagem.set(null);
+      },
+      error: (erro: HttpErrorResponse) => {
+        this.removendoImagem.set(null);
+        this.definirErroImagem(tipo, erro.error?.mensagem || 'Não foi possível remover a imagem.');
+      }
+    });
+  }
+
+  erroDoLink(tipo: TipoLinkSocial): string | null {
+    const definicao = LINKS_SOCIAIS.find(d => d.tipo === tipo)!;
+    return validarLinkSocial(definicao, this.links[tipo]);
+  }
+
+  temErroNosLinks(): boolean {
+    return LINKS_SOCIAIS.some(d => this.erroDoLink(d.tipo) !== null);
+  }
+
+  linksAlterados(): boolean {
+    return LINKS_SOCIAIS.some(d => (this.links[d.tipo] ?? '').trim() !== this.linksOriginais[d.tipo]);
+  }
+
+  limparAvisosLinks() {
+    this.mensagemLinks.set('');
+    this.erroLinks.set('');
+  }
+
+  salvarLinks() {
+    if (this.salvandoLinks() || !this.linksAlterados() || this.temErroNosLinks()) {
+      return;
+    }
+    this.limparAvisosLinks();
+    const links: LinkSocial[] = LINKS_SOCIAIS
+      .map(d => ({ tipo: d.tipo, url: (this.links[d.tipo] ?? '').trim() }))
+      .filter(l => l.url);
+    this.salvandoLinks.set(true);
+    this.artesaoService.atualizarLinksLoja(links).subscribe({
+      next: (loja) => {
+        this.preencherLinks(loja);
+        this.salvandoLinks.set(false);
+        this.mensagemLinks.set('Redes sociais salvas.');
+      },
+      error: (erro: HttpErrorResponse) => {
+        this.salvandoLinks.set(false);
+        this.erroLinks.set(erro.error?.mensagem || 'Não foi possível salvar as redes sociais.');
+      }
+    });
   }
 
   criarMinhaLoja() {
@@ -223,7 +450,7 @@ export class MinhaLojaComponent implements OnInit {
       next: (resposta) => {
         if (!resposta.disponivel) {
           this.salvando.set(false);
-          this.erroDados.set('Este endereço já está sendo utilizado por outra loja.');
+          this.erroDados.set('Este endereço não está disponível. Escolha outro.');
           return;
         }
         this.gravar(nome, dominio, descricao);
@@ -304,8 +531,33 @@ export class MinhaLojaComponent implements OnInit {
     this.dataCriacao = formatarDataHora(loja.dataCriacao ?? '');
     this.nomeOriginal = loja.nomeLoja;
     this.dominioOriginal = loja.dominio;
+    this.dominioOriginalPublico.set(loja.dominio);
     this.descricaoOriginal = descricao;
+    this.preencherLinks(loja);
   }
+
+  /** So as imagens mudam: nao apaga o que a pessoa ainda esta digitando nos outros formularios. */
+  private atualizarImagens(loja: MeResponseLoja) {
+    const atual = this.loja();
+    this.loja.set(atual ? { ...atual, urlLogo: loja.urlLogo, urlBanner: loja.urlBanner } : loja);
+  }
+
+  private preencherLinks(loja: MeResponseLoja) {
+    const links = linksVazios();
+    for (const link of loja.links ?? []) {
+      links[link.tipo] = link.url;
+    }
+    this.links = { ...links };
+    this.linksOriginais = links;
+  }
+
+  private definirErroImagem(tipo: TipoImagemLoja, mensagem: string) {
+    this.erroImagem.update(erros => ({ ...erros, [tipo]: mensagem }));
+  }
+}
+
+function linksVazios(): Record<TipoLinkSocial, string> {
+  return { INSTAGRAM: '', YOUTUBE: '', TIKTOK: '', X: '', DISCORD: '', SITE: '', PORTFOLIO: '' };
 }
 
 function formatarDataHora(valor: string): string {

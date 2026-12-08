@@ -681,10 +681,9 @@ export class CadastroProdutoComponent implements OnInit {
         this.artesaoAtual = {
           dominio: meResponseLoja.dominio,
           nome: meResponseLoja.nomeLoja,
-          resumo: '', // MeResponseLoja não tem descrição/biografia
-          descricao: '',
-          especialidades: [],
-          quantidadeProdutos: 0,
+          descricao: meResponseLoja.descricao ?? null,
+          urlLogo: meResponseLoja.urlLogo,
+          urlBanner: meResponseLoja.urlBanner,
         };
       },
       error: (error) => {

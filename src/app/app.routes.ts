@@ -1,8 +1,8 @@
 import { Routes } from '@angular/router';
 import { PaginaInicialComponent } from './pages/pagina-inicial/pagina-inicial.component';
 import { PaginaSobreComponent } from './pages/pagina-sobre/pagina-sobre.component';
-import { PaginaTermosUsoComponent } from './pages/pagina-termos-uso/pagina-termos-uso.component';
-import { PaginaPoliticaPrivacidadeComponent } from './pages/pagina-politica-privacidade/pagina-politica-privacidade.component';
+import { PaginaDocumentoLegalComponent } from './pages/pagina-documento-legal/pagina-documento-legal.component';
+import { AceitarDocumentosComponent } from './pages/aceitar-documentos/aceitar-documentos.component';
 import { PaginaEmDesenvolvimentoComponent } from './pages/pagina-em-desenvolvimento/pagina-em-desenvolvimento.component';
 import { LoginComponent } from './pages/login/login.component';
 import { CadastroComponent } from './pages/cadastro/cadastro.component';
@@ -14,22 +14,39 @@ import { ContaLayoutComponent } from './pages/conta/conta-layout.component';
 import { MinhaLojaComponent } from './pages/conta/minha-loja.component';
 import { CriarLojaComponent } from './pages/criar-loja/criar-loja.component';
 import { authGuard } from './config/auth.guard';
+import { aceiteDocumentosGuard } from './config/aceite-documentos.guard';
+import { emailConfirmadoGuard } from './config/email-confirmado.guard';
 
 export const routes: Routes = [
   { path: '', component: PaginaInicialComponent },
   { path: 'sobre', component: PaginaSobreComponent },
-  { path: 'termos-uso', component: PaginaTermosUsoComponent },
-  { path: 'politica-privacidade', component: PaginaPoliticaPrivacidadeComponent },
+  // Documentos legais: texto e versão vêm do backend (tabela documento_legal)
+  {
+    path: 'termos-uso',
+    component: PaginaDocumentoLegalComponent,
+    data: { slug: 'termos-uso', titulo: 'Termos de Uso', introducao: 'Bem-vindo(a) ao DTavern.' }
+  },
+  {
+    path: 'politica-propriedade-intelectual',
+    component: PaginaDocumentoLegalComponent,
+    data: { slug: 'politica-propriedade-intelectual', titulo: 'Política de Propriedade Intelectual', introducao: 'Respeito a quem cria.' }
+  },
+  {
+    path: 'politica-privacidade',
+    component: PaginaDocumentoLegalComponent,
+    data: { slug: 'politica-privacidade', titulo: 'Política de Privacidade', introducao: 'Transparência no tratamento de dados.' }
+  },
   { path: 'login', component: LoginComponent },
   { path: 'cadastro', component: CadastroComponent },
   { path: 'confirmar-conta', component: ConfirmarContaComponent },
   { path: 'recuperar-senha', component: RecuperarSenhaComponent },
   { path: 'redefinir-senha', component: RedefinirSenhaComponent },
-  { path: 'criar-loja', component: CriarLojaComponent, canActivate: [authGuard] },
+  { path: 'aceitar-documentos', component: AceitarDocumentosComponent, canActivate: [authGuard] },
+  { path: 'criar-loja', component: CriarLojaComponent, canActivate: [authGuard, emailConfirmadoGuard, aceiteDocumentosGuard] },
   {
     path: 'conta',
     component: ContaLayoutComponent,
-    canActivate: [authGuard],
+    canActivate: [authGuard, aceiteDocumentosGuard],
     children: [
       { path: '', component: ContaComponent },
       { path: 'loja', component: MinhaLojaComponent }
