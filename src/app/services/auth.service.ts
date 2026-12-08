@@ -16,7 +16,7 @@ import {
   User as FirebaseUser
 } from 'firebase/auth';
 import { BehaviorSubject, Observable, from, of, throwError } from 'rxjs';
-import { filter, map, switchMap, tap, catchError } from 'rxjs/operators';
+import { filter, map, switchMap, take, tap, catchError } from 'rxjs/operators';
 import { auth } from '../config/firebase.config';
 import { User } from '../models/auth.model';
 import { environment } from '../../environment/environment';
@@ -362,10 +362,21 @@ export class AuthService {
     ) as Observable<User>;
   }
 
+  /**
+   * Token atual, uma vez só (completa). Cada chamada HTTP monta a requisição em cima dele:
+   * se continuasse emitindo, toda renovação do token repetiria requisições antigas, inclusive
+   * de telas que já foram fechadas (ex.: o GET /lojas/me de /criar-loja levando para /conta/loja).
+   */
   getCurrentToken(): Observable<string> {
     return this.idToken$.pipe(
-      filter(token => token !== null)
+      filter((token): token is string => token !== null),
+      take(1)
     );
+  }
+
+  /** O e-mail da conta logada já foi confirmado (link enviado no cadastro). */
+  emailConfirmado(): boolean {
+    return auth.currentUser?.emailVerified ?? false;
   }
 
 }

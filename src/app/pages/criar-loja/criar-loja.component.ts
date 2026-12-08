@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -10,6 +10,7 @@ import {
   NOME_LOJA_MAXIMO,
   sugerirDominio
 } from '../../models/dominio-loja';
+import { IMAGEM_LOJA_TIPOS_ACEITOS, validarImagemLoja } from '../../models/identidade-loja';
 
 @Component({
   selector: 'app-criar-loja',
@@ -85,6 +86,33 @@ import {
                 <p class="mt-1 text-xs text-scroll-beige/60 text-right">{{ descricao().length }}/{{ descricaoMaxima }}</p>
               </div>
 
+              <div>
+                <span class="block text-sm font-medium text-scroll-beige mb-2">Logo <span class="font-normal text-scroll-beige/60">(opcional)</span></span>
+                <div class="flex items-center gap-4">
+                  <div class="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-brass-accent/40 bg-tavern-wood/20">
+                    @if (previewLogo()) {
+                      <img [src]="previewLogo()" alt="Pré-visualização da logo" class="h-full w-full object-cover" />
+                    }
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap gap-2">
+                      <label for="logo" class="inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-brass-accent/60 px-4 py-2 text-sm text-scroll-beige hover:bg-tavern-wood/30">
+                        {{ logo() ? 'Trocar logo' : 'Escolher logo' }}
+                      </label>
+                      <input id="logo" type="file" class="sr-only" [accept]="tiposAceitos" (change)="aoEscolherLogo($event)" />
+                      @if (logo()) {
+                        <button type="button" (click)="removerLogo()" class="min-h-[44px] rounded-lg px-4 py-2 text-sm text-scroll-beige/80 underline">Remover</button>
+                      }
+                    </div>
+                    <p class="mt-1 text-xs text-scroll-beige/70">Quadrada, de preferência 400×400 px ou maior. JPG, PNG ou WebP, até 5 MB.</p>
+                  </div>
+                </div>
+                @if (erroLogo()) {
+                  <p class="mt-2 text-sm text-red-300">{{ erroLogo() }}</p>
+                }
+                <p class="mt-2 text-xs text-scroll-beige/60">Banner e redes sociais você completa depois, em Minha loja.</p>
+              </div>
+
               @if (erroGeral()) {
                 <p class="text-sm text-red-300">{{ erroGeral() }}</p>
               }
@@ -103,13 +131,14 @@ import {
     </div>
   `
 })
-export class CriarLojaComponent implements OnInit {
+export class CriarLojaComponent implements OnInit, OnDestroy {
   private artesaoService = inject(ArtesaoService);
   private router = inject(Router);
 
   readonly nomeMaximo = NOME_LOJA_MAXIMO;
   readonly dominioMaximo = DOMINIO_MAXIMO;
   readonly descricaoMaxima = DESCRICAO_LOJA_MAXIMA;
+  readonly tiposAceitos = IMAGEM_LOJA_TIPOS_ACEITOS;
 
   verificando = signal(true);
   enviando = signal(false);
@@ -119,12 +148,42 @@ export class CriarLojaComponent implements OnInit {
   enderecoEditado = signal(false);
   enderecoIndisponivel = signal(false);
   erroGeral = signal('');
+  logo = signal<File | null>(null);
+  previewLogo = signal<string | null>(null);
+  erroLogo = signal('');
 
   ngOnInit() {
     this.artesaoService.getMeLoja().subscribe({
       next: () => this.router.navigate(['/conta/loja']),
       error: () => this.verificando.set(false)
     });
+  }
+
+  ngOnDestroy() {
+    this.liberarPreview();
+  }
+
+  aoEscolherLogo(evento: Event) {
+    const input = evento.target as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    input.value = '';
+    if (!arquivo) {
+      return;
+    }
+    const erro = validarImagemLoja(arquivo, 'logo');
+    this.erroLogo.set(erro ?? '');
+    if (erro) {
+      return;
+    }
+    this.liberarPreview();
+    this.logo.set(arquivo);
+    this.previewLogo.set(URL.createObjectURL(arquivo));
+  }
+
+  removerLogo() {
+    this.liberarPreview();
+    this.logo.set(null);
+    this.erroLogo.set('');
   }
 
   erroDominio(): string {
@@ -195,7 +254,7 @@ export class CriarLojaComponent implements OnInit {
       dominio: this.dominio(),
       descricao: descricao ? descricao : null
     }).subscribe({
-      next: () => this.router.navigate(['/conta/loja']),
+      next: () => this.enviarLogoEAbrirLoja(),
       error: (erro: HttpErrorResponse) => {
         this.enviando.set(false);
         const mensagem = erro.error?.mensagem || 'Não foi possível criar a loja.';
@@ -206,6 +265,30 @@ export class CriarLojaComponent implements OnInit {
         this.erroGeral.set(mensagem);
       }
     });
+  }
+
+  /** A loja ja existe: envia a logo (se houver) e abre Minha loja para completar o resto. */
+  private enviarLogoEAbrirLoja() {
+    const logo = this.logo();
+    const abrir = (logoFalhou: boolean) => this.router.navigate(['/conta/loja'], {
+      queryParams: logoFalhou ? { criada: 1, logo: 'falhou' } : { criada: 1 }
+    });
+    if (!logo) {
+      abrir(false);
+      return;
+    }
+    this.artesaoService.enviarImagemLoja('logo', logo).subscribe({
+      next: () => abrir(false),
+      error: () => abrir(true)
+    });
+  }
+
+  private liberarPreview() {
+    const url = this.previewLogo();
+    if (url) {
+      URL.revokeObjectURL(url);
+    }
+    this.previewLogo.set(null);
   }
 
   private definirDominio(valor: string) {

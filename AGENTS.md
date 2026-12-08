@@ -30,7 +30,7 @@ Ambientes em `src/environment/`: `environment.ts` (dev, Firebase `dtavern-market
 ## Estrutura de `src/app/`
 
 ```
-config/        auth.guard, aceite-documentos.guard, loja-owner.guard (sem uso), auth.interceptor,
+config/        auth.guard, email-confirmado.guard, aceite-documentos.guard, loja-owner.guard (sem uso), auth.interceptor,
                aceite-pendente.interceptor, firebase.config
 models/        auth, artesao, produto, documento-legal, dominio-loja, username, intencao-criar-loja,
                firebase-error-handler; legados: cliente, venda, pagamento, carrinho, arquivo-produto
@@ -53,7 +53,7 @@ app.config.ts  providers globais (router, http + interceptors, zoneless, animati
 | `termos-uso`, `politica-propriedade-intelectual`, `politica-privacidade` | `PaginaDocumentoLegalComponent` (texto e versao vem da API; `data.slug` na rota) | - |
 | `login`, `cadastro`, `confirmar-conta`, `recuperar-senha`, `redefinir-senha` | autenticacao | - |
 | `aceitar-documentos` | `AceitarDocumentosComponent` (aceite bloqueante de versao nova) | `authGuard` |
-| `criar-loja` | `CriarLojaComponent` | `authGuard`, `aceiteDocumentosGuard` |
+| `criar-loja` | `CriarLojaComponent` | `authGuard`, `emailConfirmadoGuard` (sem e-mail confirmado -> `/confirmar-conta`), `aceiteDocumentosGuard` |
 | `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` (sem loja, oferece `/criar-loja`) | `authGuard`, `aceiteDocumentosGuard` |
 | `em-desenvolvimento` | `PaginaEmDesenvolvimentoComponent` | - |
 | `**` | redireciona para `em-desenvolvimento` | - |
@@ -66,7 +66,7 @@ A pagina publica da loja vira `/artesao/{endereco}` na F1.2 e a do produto chega
 |---------|------------------|
 | `auth.service.ts` | Login/logout/reset via Firebase; cadastro (`POST /client/usuarios`, que cria o login no backend; depois entra e envia a confirmacao); estado do usuario (token em memoria) |
 | `conta.service.ts` | Minha conta: `GET/PUT/DELETE /usuarios/me`, `POST /usuarios/email/disponivel`, `POST /usuarios/email/sincronizar` |
-| `artesao.service.ts` | Loja: `GET /lojas/me` (`getMeLoja`: 200 = tem loja, 404 = nao tem), `POST /lojas`, `GET /lojas/dominio/disponivel`, `PATCH /lojas/editar-loja`, `DELETE /lojas/deletar-loja`, `/client/lojas/{dominio}` (+ `/sobre`), `GET /lojas/{dominio}/todos-produtos`; `GET /lojas/vendas` e legado (501) |
+| `artesao.service.ts` | Loja: `GET /lojas/me` (`getMeLoja`: 200 = tem loja, 404 = nao tem), `POST /lojas`, `GET /lojas/dominio/disponivel`, `PATCH /lojas/editar-loja`, `PUT/DELETE /lojas/me/{logo|banner}`, `PUT /lojas/me/links`, `DELETE /lojas/deletar-loja`, `/client/lojas/{dominio}` (+ `/sobre`), `GET /lojas/{dominio}/todos-produtos`; `GET /lojas/vendas` e legado (501) |
 | `documentos-legais.service.ts` | `GET /client/documentos-legais` (+ `/{slug}`), `GET /usuarios/me/aceites-pendentes`, `POST /usuarios/me/aceites` |
 | `categoria-produto.service.ts` | `GET /categorias-produtos` |
 | `produto.service.ts` (legado) | CRUD, upload e download de produto, compra. Ainda passa nome normalizado onde o backend espera `idProduto` |
@@ -88,7 +88,11 @@ A pagina publica da loja vira `/artesao/{endereco}` na F1.2 e a do produto chega
    **Nao edite o texto dos documentos no front**: ele vem da tabela `documento_legal`; versao nova =
    migration no backend.
 6. Quem clica em "criar loja" sem estar logado tem a intencao guardada (`models/intencao-criar-loja.ts`,
-   localStorage) e cai em `/criar-loja` depois do login/cadastro.
+   localStorage). O cadastro sempre leva a `/confirmar-conta`; o login depois da confirmacao consome a
+   intencao e abre `/criar-loja`. Criar loja exige e-mail confirmado (backend: 403 `EMAIL_NAO_CONFIRMADO`).
+7. `AuthService.getCurrentToken()` emite o token atual **uma vez** (`take(1)`): os services montam cada
+   requisicao em cima dele. Se voltasse a emitir, toda renovacao do token repetiria requisicoes de telas ja
+   fechadas.
 
 ## Codigo legado (e quando muda)
 
