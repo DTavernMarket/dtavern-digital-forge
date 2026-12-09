@@ -1,4 +1,4 @@
-import { LinkSocial } from './identidade-loja';
+import { LinkSocial, PosicaoImagem } from './identidade-loja';
 
 // Resposta publica da loja (LojaResponse do backend: vitrine e GET /lojas/{dominio})
 export interface LojaResponse {
@@ -7,6 +7,8 @@ export interface LojaResponse {
   descricao: string | null;
   urlLogo: string | null;
   urlBanner: string | null;
+  posicaoLogo?: PosicaoImagem | null;
+  posicaoBanner?: PosicaoImagem | null;
   links: LinkSocial[];
 }
 
@@ -17,4 +19,6 @@ export interface Artesao {
   descricao: string | null;
   urlLogo?: string | null;
   urlBanner?: string | null;
+  posicaoLogo?: PosicaoImagem | null;
+  posicaoBanner?: PosicaoImagem | null;
 }
