@@ -7,7 +7,7 @@ import { Artesao, LojaResponse } from '../models/artesao.model';
 import { PagedResult, ProdutoCompleto } from '../models/produto.model';
 import { AuthService } from './auth.service';
 import { MeResponseLoja } from '../models/auth.model';
-import { LinkSocial, TipoImagemLoja } from '../models/identidade-loja';
+import { LinkSocial, PosicaoImagem, TipoImagemLoja } from '../models/identidade-loja';
 import { environment } from '../../environment/environment';
 import { marcarIntencaoCriarLoja } from '../models/intencao-criar-loja';
 import { StatusPagamento, Venda } from '../models/venda.model';
@@ -42,6 +42,8 @@ export class ArtesaoService {
       descricao: loja.descricao,
       urlLogo: loja.urlLogo,
       urlBanner: loja.urlBanner,
+      posicaoLogo: loja.posicaoLogo,
+      posicaoBanner: loja.posicaoBanner,
     };
   }
 
@@ -181,6 +183,15 @@ export class ArtesaoService {
   removerImagemLoja(tipo: TipoImagemLoja): Observable<MeResponseLoja> {
     return this.authService.getCurrentToken().pipe(
       switchMap(token => this.http.delete<MeResponseLoja>(`${this.API_BASE}/lojas/me/${tipo}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }))
+    );
+  }
+
+  /** Ajusta o ponto de foco da logo ou do banner (x e y de 0 a 100). */
+  reposicionarImagemLoja(tipo: TipoImagemLoja, posicao: PosicaoImagem): Observable<MeResponseLoja> {
+    return this.authService.getCurrentToken().pipe(
+      switchMap(token => this.http.patch<MeResponseLoja>(`${this.API_BASE}/lojas/me/${tipo}/posicao`, posicao, {
         headers: { Authorization: `Bearer ${token}` }
       }))
     );

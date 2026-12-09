@@ -1,5 +1,5 @@
 // src/app/models/auth.model.ts
-import { LinkSocial } from './identidade-loja';
+import { LinkSocial, PosicaoImagem } from './identidade-loja';
 
 export interface LoginRequest {
   email: string;
@@ -24,6 +24,8 @@ export interface MeResponseLoja {
   dataCriacao?: string | null;
   urlLogo?: string | null;
   urlBanner?: string | null;
+  posicaoLogo?: PosicaoImagem | null;
+  posicaoBanner?: PosicaoImagem | null;
   links?: LinkSocial[];
 
 }

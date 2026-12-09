@@ -18,6 +18,60 @@ export function validarImagemLoja(arquivo: File, tipo: TipoImagemLoja): string |
   return null;
 }
 
+/**
+ * Ponto de foco da logo ou do banner no enquadramento, em % (0 a 100; 50/50 e o centro).
+ * Aplicado com object-fit: cover + object-position: x% y%. A imagem original nao e recortada.
+ */
+export interface PosicaoImagem {
+  x: number;
+  y: number;
+}
+
+export const POSICAO_CENTRO: PosicaoImagem = { x: 50, y: 50 };
+
+/** Valor de CSS object-position para a posicao (sem posicao = centro). */
+export function objectPosition(posicao?: PosicaoImagem | null): string {
+  const p = posicao ?? POSICAO_CENTRO;
+  return `${p.x}% ${p.y}%`;
+}
+
+/**
+ * Quanto a imagem passa do quadro em cada eixo, em px, com object-fit: cover.
+ * So o eixo com sobra pode ser reposicionado; o outro fica 0.
+ */
+export function sobraDoEnquadramento(
+  larguraImagem: number, alturaImagem: number, larguraQuadro: number, alturaQuadro: number
+): { x: number; y: number } {
+  if (!larguraImagem || !alturaImagem || !larguraQuadro || !alturaQuadro) {
+    return { x: 0, y: 0 };
+  }
+  const escala = Math.max(larguraQuadro / larguraImagem, alturaQuadro / alturaImagem);
+  const sobra = (valor: number) => Math.max(0, Math.round(valor * 100) / 100);
+  return {
+    x: sobra(larguraImagem * escala - larguraQuadro),
+    y: sobra(alturaImagem * escala - alturaQuadro),
+  };
+}
+
+/** Abaixo disso a imagem ja cabe no quadro: mover alguns pixels nao faz diferenca. */
+export const SOBRA_MINIMA_PX = 4;
+
+/**
+ * Nova posicao (%) de um eixo depois de arrastar a imagem `deslocamentoPx` pixels.
+ * Arrastar para baixo/direita mostra mais do topo/esquerda, entao a porcentagem diminui.
+ * Eixo sem sobra nao se move. O resultado fica entre 0 e 100, com duas casas.
+ */
+export function moverPosicao(inicial: number, deslocamentoPx: number, sobraPx: number): number {
+  if (sobraPx < SOBRA_MINIMA_PX) {
+    return inicial;
+  }
+  return limitarPosicao(inicial - (deslocamentoPx / sobraPx) * 100);
+}
+
+export function limitarPosicao(valor: number): number {
+  return Math.round(Math.min(100, Math.max(0, valor)) * 100) / 100;
+}
+
 export type TipoLinkSocial = 'INSTAGRAM' | 'YOUTUBE' | 'TIKTOK' | 'X' | 'DISCORD' | 'SITE' | 'PORTFOLIO';
 
 export interface LinkSocial {

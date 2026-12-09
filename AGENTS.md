@@ -66,7 +66,7 @@ A pagina publica da loja vira `/artesao/{endereco}` na F1.2 e a do produto chega
 |---------|------------------|
 | `auth.service.ts` | Login/logout/reset via Firebase; cadastro (`POST /client/usuarios`, que cria o login no backend; depois entra e envia a confirmacao); estado do usuario (token em memoria) |
 | `conta.service.ts` | Minha conta: `GET/PUT/DELETE /usuarios/me`, `POST /usuarios/email/disponivel`, `POST /usuarios/email/sincronizar` |
-| `artesao.service.ts` | Loja: `GET /lojas/me` (`getMeLoja`: 200 = tem loja, 404 = nao tem), `POST /lojas`, `GET /lojas/dominio/disponivel`, `PATCH /lojas/editar-loja`, `PUT/DELETE /lojas/me/{logo|banner}`, `PUT /lojas/me/links`, `DELETE /lojas/deletar-loja`, `/client/lojas/{dominio}` (+ `/sobre`), `GET /lojas/{dominio}/todos-produtos`; `GET /lojas/vendas` e legado (501) |
+| `artesao.service.ts` | Loja: `GET /lojas/me` (`getMeLoja`: 200 = tem loja, 404 = nao tem), `POST /lojas`, `GET /lojas/dominio/disponivel`, `PATCH /lojas/editar-loja`, `PUT/DELETE /lojas/me/{logo|banner}`, `PATCH /lojas/me/{logo|banner}/posicao`, `PUT /lojas/me/links`, `DELETE /lojas/deletar-loja`, `/client/lojas/{dominio}` (+ `/sobre`), `GET /lojas/{dominio}/todos-produtos`; `GET /lojas/vendas` e legado (501) |
 | `documentos-legais.service.ts` | `GET /client/documentos-legais` (+ `/{slug}`), `GET /usuarios/me/aceites-pendentes`, `POST /usuarios/me/aceites` |
 | `categoria-produto.service.ts` | `GET /categorias-produtos` |
 | `produto.service.ts` (legado) | CRUD, upload e download de produto, compra. Ainda passa nome normalizado onde o backend espera `idProduto` |
@@ -112,6 +112,10 @@ Links que hoje caem em `/em-desenvolvimento`: "Minha biblioteca" da navbar (`/bi
 `/lojas/:dominio/...` e `/explorar` das paginas legadas.
 
 ## Pegadinhas conhecidas
+
+- **Logo e banner:** mostre sempre com `object-fit: cover` + `[style.object-position]="objectPosition(loja.posicaoLogo)"`
+  (`models/identidade-loja.ts`). A API guarda so o ponto de foco (0 a 100) definido em "Reposicionar" na Minha loja;
+  sem ele, a imagem aparece centralizada e o ajuste do artesao se perde.
 
 - `environment.prod.ts` tem `apiBaseUrl` de exemplo (`api.exemplo.com`) e o Firebase de dev
   (`dtavern-marketplace`). Os dois mudam quando o projeto Firebase de producao for criado (F5.3).

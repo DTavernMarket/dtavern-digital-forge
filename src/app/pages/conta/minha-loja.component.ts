@@ -8,6 +8,13 @@ import {
   IMAGEM_LOJA_TIPOS_ACEITOS,
   LINKS_SOCIAIS,
   LinkSocial,
+  limitarPosicao,
+  moverPosicao,
+  objectPosition,
+  POSICAO_CENTRO,
+  PosicaoImagem,
+  SOBRA_MINIMA_PX,
+  sobraDoEnquadramento,
   TipoImagemLoja,
   TipoLinkSocial,
   validarImagemLoja,
@@ -101,45 +108,87 @@ import { ArtesaoService } from '../../services/artesao.service';
             @for (tipo of tiposImagem; track tipo) {
               <div>
                 <span class="mb-2 block text-sm font-semibold text-midnight-brown">{{ tipo === 'logo' ? 'Logo' : 'Banner' }}</span>
-                <div [class]="tipo === 'logo' ? 'flex flex-col gap-4 sm:flex-row sm:items-start' : ''">
-                  <div
-                    class="overflow-hidden rounded-lg border border-brass-accent/50 bg-midnight-brown/10"
-                    [class]="tipo === 'logo' ? 'h-28 w-28 shrink-0' : 'aspect-[3/1] w-full'"
-                    [class.campo-skeleton]="carregando()"
-                  >
-                    @if (urlImagem(tipo)) {
-                      <img [src]="urlImagem(tipo)" [alt]="tipo === 'logo' ? 'Logo da loja' : 'Banner da loja'" class="h-full w-full object-cover" />
-                    } @else if (!carregando()) {
-                      <div class="flex h-full items-center justify-center px-2 text-center text-sm text-midnight-brown/60">{{ tipo === 'logo' ? 'Sem logo' : 'Sem banner' }}</div>
+                <div
+                  #quadro
+                  [id]="'quadro-' + tipo"
+                  class="quadro-imagem relative overflow-hidden rounded-lg border border-brass-accent/50 bg-midnight-brown/10"
+                  [class]="tipo === 'logo' ? 'mx-auto h-56 w-56' : 'aspect-[3/1] w-full'"
+                  [class.campo-skeleton]="carregando()"
+                  [class.quadro-reposicionando]="reposicionando() === tipo"
+                  [class.quadro-ocupado]="enviandoImagem() === tipo || removendoImagem() === tipo"
+                  [attr.tabindex]="reposicionando() === tipo ? 0 : null"
+                  [attr.role]="reposicionando() === tipo ? 'group' : null"
+                  [attr.aria-label]="reposicionando() === tipo ? 'Arraste a imagem ou use as setas do teclado para ajustar o enquadramento' : null"
+                  (pointerdown)="iniciarArraste(tipo, $event, quadro)"
+                  (pointermove)="arrastar($event)"
+                  (pointerup)="terminarArraste($event)"
+                  (pointercancel)="terminarArraste($event)"
+                  (keydown)="moverComTeclado(tipo, $event, quadro)"
+                >
+                  @if (urlImagem(tipo)) {
+                    <img
+                      [src]="urlImagem(tipo)"
+                      [alt]="tipo === 'logo' ? 'Logo da loja' : 'Banner da loja'"
+                      draggable="false"
+                      class="h-full w-full select-none object-cover"
+                      [style.object-position]="objectPositionDe(tipo)"
+                    />
+                    @if (reposicionando() === tipo) {
+                      <span class="pointer-events-none absolute inset-0 m-auto h-max w-max max-w-[85%] rounded-md bg-black/60 px-3 py-1.5 text-center text-xs text-white">
+                        {{ semSobra() ? 'A imagem já aparece inteira' : 'Arraste para ajustar' }}
+                      </span>
                     }
-                  </div>
-                  <div [class.mt-2]="tipo === 'banner'">
-                    <p class="text-xs text-midnight-brown/70">
-                      {{ tipo === 'logo' ? 'Quadrada, de preferência 400×400 px ou maior.' : 'Formato 3:1, de preferência 1500×500 px.' }}
-                      JPG, PNG ou WebP, até 5 MB.
-                    </p>
-                    <div class="mt-3 flex flex-wrap gap-2">
-                      <label
-                        [attr.for]="'arquivo-' + tipo"
-                        class="inline-flex min-h-[44px] items-center rounded-lg bg-tavern-wood px-5 py-2 text-sm font-semibold text-candlelight-gold"
-                        [class.cursor-pointer]="!imagemOcupada()"
-                        [class.opacity-50]="carregando() || imagemOcupada()"
-                        [class.pointer-events-none]="carregando() || imagemOcupada()"
-                      >
-                        {{ enviandoImagem() === tipo ? 'Enviando...' : (urlImagem(tipo) ? 'Trocar ' : 'Enviar ') + tipo }}
-                      </label>
-                      <input [id]="'arquivo-' + tipo" type="file" class="sr-only" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem(tipo, $event)" />
-                      @if (urlImagem(tipo)) {
-                        <button type="button" (click)="removerImagem(tipo)" [disabled]="imagemOcupada()" class="min-h-[44px] rounded-lg border border-brass-accent/60 px-5 py-2 text-sm text-midnight-brown disabled:opacity-50">
-                          {{ removendoImagem() === tipo ? 'Removendo...' : 'Remover ' + tipo }}
+
+                    <!-- Opcoes dentro da imagem, no canto superior direito (como a capa do Notion) -->
+                    <div
+                      class="barra-imagem absolute top-2 flex items-stretch divide-x divide-white/20 overflow-hidden rounded-md bg-black/60 text-xs text-white shadow-md backdrop-blur-sm"
+                      [class]="tipo === 'logo' ? 'barra-logo' : 'right-2'"
+                      (pointerdown)="$event.stopPropagation()"
+                      (keydown)="$event.stopPropagation()"
+                    >
+                      @if (reposicionando() === tipo) {
+                        <button type="button" class="opcao-imagem" (click)="salvarPosicao(tipo)" [disabled]="salvandoPosicao()">
+                          {{ salvandoPosicao() ? 'Salvando...' : 'Salvar posição' }}
+                        </button>
+                        <button type="button" class="opcao-imagem" (click)="cancelarReposicao()" [disabled]="salvandoPosicao()">Cancelar</button>
+                      } @else {
+                        <label
+                          [attr.for]="'arquivo-' + tipo"
+                          class="opcao-imagem"
+                          [class.cursor-pointer]="!imagemOcupada()"
+                          [class.opcao-desativada]="carregando() || imagemOcupada()"
+                        >
+                          {{ enviandoImagem() === tipo ? 'Enviando...' : 'Trocar' }}
+                        </label>
+                        <button type="button" class="opcao-imagem" (click)="iniciarReposicao(tipo, quadro)" [disabled]="imagemOcupada()">Reposicionar</button>
+                        <button type="button" class="opcao-imagem" (click)="removerImagem(tipo)" [disabled]="imagemOcupada()">
+                          {{ removendoImagem() === tipo ? 'Removendo...' : 'Remover' }}
                         </button>
                       }
                     </div>
-                    @if (erroImagem()[tipo]) {
-                      <p class="mt-2 text-sm text-red-800">{{ erroImagem()[tipo] }}</p>
-                    }
-                  </div>
+                  } @else if (!carregando()) {
+                    <div class="flex h-full flex-col items-center justify-center gap-3 px-2 text-center">
+                      <span class="text-sm text-midnight-brown/60">{{ tipo === 'logo' ? 'Sem logo' : 'Sem banner' }}</span>
+                      <label
+                        [attr.for]="'arquivo-' + tipo"
+                        class="inline-flex min-h-[40px] items-center rounded-lg bg-tavern-wood px-4 py-2 text-sm font-semibold text-candlelight-gold"
+                        [class.cursor-pointer]="!imagemOcupada()"
+                        [class.opacity-50]="imagemOcupada()"
+                        [class.pointer-events-none]="imagemOcupada()"
+                      >
+                        {{ enviandoImagem() === tipo ? 'Enviando...' : (tipo === 'logo' ? 'Enviar logo' : 'Enviar banner') }}
+                      </label>
+                    </div>
+                  }
                 </div>
+                <input [id]="'arquivo-' + tipo" type="file" class="sr-only" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem(tipo, $event)" />
+                <p class="mt-2 text-xs text-midnight-brown/70" [class.text-center]="tipo === 'logo'">
+                  {{ tipo === 'logo' ? 'Quadrada, de preferência 400×400 px ou maior.' : 'Formato 3:1, de preferência 1500×500 px.' }}
+                  JPG, PNG ou WebP, até 5 MB.
+                </p>
+                @if (erroImagem()[tipo]) {
+                  <p class="mt-2 text-sm text-red-800" [class.text-center]="tipo === 'logo'">{{ erroImagem()[tipo] }}</p>
+                }
               </div>
             }
           </div>
@@ -237,6 +286,73 @@ import { ArtesaoService } from '../../services/artesao.service';
       animation: campo-skeleton 1.4s ease infinite;
     }
 
+    .barra-imagem {
+      transition: opacity 150ms ease;
+    }
+
+    /* Com mouse, as opcoes aparecem ao passar sobre a imagem (ou com foco pelo teclado);
+       no toque nao ha hover, entao ficam sempre visiveis. */
+    @media (hover: hover) {
+      .quadro-imagem .barra-imagem {
+        opacity: 0;
+      }
+
+      .quadro-imagem:hover .barra-imagem,
+      .quadro-imagem:focus-within .barra-imagem,
+      .quadro-reposicionando .barra-imagem,
+      .quadro-ocupado .barra-imagem {
+        opacity: 1;
+      }
+    }
+
+    /* Na logo (quadrada) a barra fica centralizada no topo, para caber inteira. */
+    .barra-logo {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .barra-logo .opcao-imagem {
+      padding: 0 0.5rem;
+    }
+
+    .opcao-imagem {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 0 0.625rem;
+      white-space: nowrap;
+    }
+
+    .opcao-imagem:hover:not(:disabled):not(.opcao-desativada) {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .opcao-imagem:focus-visible {
+      outline: 2px solid #FFD36A;
+      outline-offset: -2px;
+    }
+
+    .opcao-imagem:disabled,
+    .opcao-desativada {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .quadro-reposicionando {
+      cursor: grab;
+      touch-action: none;
+      outline: 2px dashed #C58B3D;
+      outline-offset: 2px;
+    }
+
+    .quadro-reposicionando:active {
+      cursor: grabbing;
+    }
+
+    .quadro-reposicionando:focus-visible {
+      outline-style: solid;
+    }
+
     .campo-skeleton:disabled {
       opacity: 1;
       -webkit-text-fill-color: transparent;
@@ -265,7 +381,7 @@ export class MinhaLojaComponent implements OnInit {
   readonly descricaoMaxima = DESCRICAO_LOJA_MAXIMA;
   readonly enderecoValido = enderecoValido;
   readonly tiposAceitos = IMAGEM_LOJA_TIPOS_ACEITOS;
-  readonly tiposImagem: TipoImagemLoja[] = ['banner', 'logo'];
+  readonly tiposImagem: TipoImagemLoja[] = ['logo', 'banner'];
   readonly definicoesLinks = LINKS_SOCIAIS;
 
   carregando = signal(true);
@@ -286,6 +402,17 @@ export class MinhaLojaComponent implements OnInit {
   mensagemLinks = signal('');
   erroLinks = signal('');
   dominioOriginalPublico = signal('');
+  reposicionando = signal<TipoImagemLoja | null>(null);
+  rascunhoPosicao = signal<PosicaoImagem>(POSICAO_CENTRO);
+  salvandoPosicao = signal(false);
+  semSobra = signal(false);
+  private arraste: {
+    pointerId: number;
+    inicioX: number;
+    inicioY: number;
+    posicaoInicial: PosicaoImagem;
+    sobra: { x: number; y: number };
+  } | null = null;
 
   links: Record<TipoLinkSocial, string> = linksVazios();
   private linksOriginais: Record<TipoLinkSocial, string> = linksVazios();
@@ -311,7 +438,134 @@ export class MinhaLojaComponent implements OnInit {
   }
 
   imagemOcupada(): boolean {
-    return this.enviandoImagem() !== null || this.removendoImagem() !== null;
+    return this.enviandoImagem() !== null || this.removendoImagem() !== null || this.reposicionando() !== null;
+  }
+
+  posicaoSalva(tipo: TipoImagemLoja): PosicaoImagem {
+    const loja = this.loja();
+    return (tipo === 'logo' ? loja?.posicaoLogo : loja?.posicaoBanner) ?? POSICAO_CENTRO;
+  }
+
+  /** Enquanto reposiciona, mostra o rascunho; fora disso, a posicao salva. */
+  objectPositionDe(tipo: TipoImagemLoja): string {
+    return objectPosition(this.reposicionando() === tipo ? this.rascunhoPosicao() : this.posicaoSalva(tipo));
+  }
+
+  iniciarReposicao(tipo: TipoImagemLoja, quadro: HTMLElement) {
+    if (this.imagemOcupada() || !this.urlImagem(tipo)) {
+      return;
+    }
+    this.definirErroImagem(tipo, '');
+    this.rascunhoPosicao.set({ ...this.posicaoSalva(tipo) });
+    this.reposicionando.set(tipo);
+    const sobra = this.sobraDe(quadro);
+    this.semSobra.set(sobra.x < SOBRA_MINIMA_PX && sobra.y < SOBRA_MINIMA_PX);
+    setTimeout(() => quadro.focus());
+  }
+
+  cancelarReposicao() {
+    if (this.salvandoPosicao()) {
+      return;
+    }
+    this.arraste = null;
+    this.reposicionando.set(null);
+  }
+
+  salvarPosicao(tipo: TipoImagemLoja) {
+    if (this.salvandoPosicao() || this.reposicionando() !== tipo) {
+      return;
+    }
+    const posicao = this.rascunhoPosicao();
+    const salva = this.posicaoSalva(tipo);
+    if (posicao.x === salva.x && posicao.y === salva.y) {
+      this.reposicionando.set(null);
+      return;
+    }
+    this.salvandoPosicao.set(true);
+    this.artesaoService.reposicionarImagemLoja(tipo, posicao).subscribe({
+      next: (loja) => {
+        this.atualizarImagens(loja);
+        this.salvandoPosicao.set(false);
+        this.reposicionando.set(null);
+      },
+      error: (erro: HttpErrorResponse) => {
+        this.salvandoPosicao.set(false);
+        this.definirErroImagem(tipo, erro.error?.mensagem || 'Não foi possível salvar a posição.');
+      }
+    });
+  }
+
+  iniciarArraste(tipo: TipoImagemLoja, evento: PointerEvent, quadro: HTMLElement) {
+    if (this.reposicionando() !== tipo || this.salvandoPosicao() || (evento.pointerType === 'mouse' && evento.button !== 0)) {
+      return;
+    }
+    evento.preventDefault();
+    quadro.setPointerCapture(evento.pointerId);
+    this.arraste = {
+      pointerId: evento.pointerId,
+      inicioX: evento.clientX,
+      inicioY: evento.clientY,
+      posicaoInicial: { ...this.rascunhoPosicao() },
+      sobra: this.sobraDe(quadro),
+    };
+  }
+
+  arrastar(evento: PointerEvent) {
+    const arraste = this.arraste;
+    if (!arraste || evento.pointerId !== arraste.pointerId) {
+      return;
+    }
+    this.rascunhoPosicao.set({
+      x: moverPosicao(arraste.posicaoInicial.x, evento.clientX - arraste.inicioX, arraste.sobra.x),
+      y: moverPosicao(arraste.posicaoInicial.y, evento.clientY - arraste.inicioY, arraste.sobra.y),
+    });
+  }
+
+  terminarArraste(evento: PointerEvent) {
+    if (this.arraste?.pointerId === evento.pointerId) {
+      this.arraste = null;
+    }
+  }
+
+  /** Setas movem 1% (Shift: 10%) no eixo que tem sobra; Enter salva e Esc cancela. */
+  moverComTeclado(tipo: TipoImagemLoja, evento: KeyboardEvent, quadro: HTMLElement) {
+    if (this.reposicionando() !== tipo || this.salvandoPosicao()) {
+      return;
+    }
+    if (evento.key === 'Escape') {
+      evento.preventDefault();
+      this.cancelarReposicao();
+      return;
+    }
+    if (evento.key === 'Enter') {
+      evento.preventDefault();
+      this.salvarPosicao(tipo);
+      return;
+    }
+    const passo = evento.shiftKey ? 10 : 1;
+    // Sentido em que a imagem anda. Como no arraste, subir a imagem mostra mais da parte de baixo.
+    const direcoes: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+    };
+    const direcao = direcoes[evento.key];
+    if (!direcao) {
+      return;
+    }
+    evento.preventDefault();
+    const sobra = this.sobraDe(quadro);
+    const atual = this.rascunhoPosicao();
+    this.rascunhoPosicao.set({
+      x: sobra.x >= SOBRA_MINIMA_PX ? limitarPosicao(atual.x - direcao[0] * passo) : atual.x,
+      y: sobra.y >= SOBRA_MINIMA_PX ? limitarPosicao(atual.y - direcao[1] * passo) : atual.y,
+    });
+  }
+
+  private sobraDe(quadro: HTMLElement): { x: number; y: number } {
+    const imagem = quadro.querySelector('img');
+    if (!imagem) {
+      return { x: 0, y: 0 };
+    }
+    return sobraDoEnquadramento(imagem.naturalWidth, imagem.naturalHeight, quadro.clientWidth, quadro.clientHeight);
   }
 
   aoEscolherImagem(tipo: TipoImagemLoja, evento: Event) {
@@ -539,7 +793,13 @@ export class MinhaLojaComponent implements OnInit {
   /** So as imagens mudam: nao apaga o que a pessoa ainda esta digitando nos outros formularios. */
   private atualizarImagens(loja: MeResponseLoja) {
     const atual = this.loja();
-    this.loja.set(atual ? { ...atual, urlLogo: loja.urlLogo, urlBanner: loja.urlBanner } : loja);
+    this.loja.set(atual ? {
+      ...atual,
+      urlLogo: loja.urlLogo,
+      urlBanner: loja.urlBanner,
+      posicaoLogo: loja.posicaoLogo,
+      posicaoBanner: loja.posicaoBanner,
+    } : loja);
   }
 
   private preencherLinks(loja: MeResponseLoja) {

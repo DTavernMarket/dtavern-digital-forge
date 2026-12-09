@@ -684,6 +684,8 @@ export class CadastroProdutoComponent implements OnInit {
           descricao: meResponseLoja.descricao ?? null,
           urlLogo: meResponseLoja.urlLogo,
           urlBanner: meResponseLoja.urlBanner,
+          posicaoLogo: meResponseLoja.posicaoLogo,
+          posicaoBanner: meResponseLoja.posicaoBanner,
         };
       },
       error: (error) => {
