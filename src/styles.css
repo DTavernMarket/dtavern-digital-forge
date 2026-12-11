@@ -117,3 +117,149 @@ body {
 .border-medieval {
   border: 2px solid #C58B3D;
 }
+
+/* ============================================================
+   Area da conta (Minha conta e Minha loja)
+   Cada pagina e uma "folha" de pergaminho dividida em secoes:
+   titulo e explicacao a esquerda, campos a direita (empilha no celular).
+   ============================================================ */
+@layer components {
+  .folha {
+    @apply rounded-2xl border border-brass-accent/50 text-midnight-brown;
+    background: linear-gradient(180deg, #f6eedf 0%, #efe3cc 100%);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.65);
+  }
+
+  .secao-folha {
+    @apply grid gap-5 px-5 py-7 sm:px-8 xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-10;
+  }
+
+  .secao-folha + .secao-folha {
+    border-top: 1px solid rgba(197, 139, 61, 0.35);
+  }
+
+  .titulo-secao {
+    @apply font-medieval text-lg font-bold leading-snug text-tavern-wood;
+  }
+
+  .explicacao-secao {
+    @apply mt-1 text-sm leading-relaxed text-midnight-brown/70;
+  }
+
+  .rotulo {
+    @apply mb-1.5 block text-sm font-medium text-midnight-brown;
+  }
+
+  .ajuda {
+    @apply mt-1.5 text-xs leading-relaxed text-midnight-brown/65;
+  }
+
+  .campo {
+    @apply w-full rounded-lg border border-brass-accent/45 bg-white/70 px-3.5 py-2.5 text-midnight-brown transition-colors;
+  }
+
+  .campo:hover:not(:disabled):not([readonly]) {
+    border-color: rgba(197, 139, 61, 0.8);
+  }
+
+  .campo:focus {
+    @apply border-tavern-wood bg-white outline-none;
+    box-shadow: 0 0 0 3px rgba(255, 211, 106, 0.55);
+  }
+
+  .botao-principal {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg bg-tavern-wood px-5 py-2 text-sm font-semibold text-candlelight-gold transition-colors;
+  }
+
+  .botao-principal:hover:not(:disabled) {
+    @apply bg-midnight-brown;
+  }
+
+  .botao-secundario {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg border border-tavern-wood/40 px-5 py-2 text-sm font-semibold text-tavern-wood transition-colors;
+  }
+
+  .botao-secundario:hover:not(:disabled) {
+    @apply border-tavern-wood bg-tavern-wood/5;
+  }
+
+  .botao-perigo {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#8b2a1e]/50 px-5 py-2 text-sm font-semibold text-[#8b2a1e] transition-colors;
+  }
+
+  .botao-perigo:hover:not(:disabled) {
+    @apply border-[#8b2a1e] bg-[#8b2a1e] text-white;
+  }
+
+  .botao-perigo-cheio {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#8b2a1e] px-5 py-2 text-sm font-semibold text-white transition-colors;
+  }
+
+  .botao-perigo-cheio:hover:not(:disabled) {
+    @apply bg-[#6e2016];
+  }
+
+  .botao-principal:disabled,
+  .botao-secundario:disabled,
+  .botao-perigo:disabled,
+  .botao-perigo-cheio:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  .botao-principal:focus-visible,
+  .botao-secundario:focus-visible,
+  .botao-perigo:focus-visible,
+  .botao-perigo-cheio:focus-visible {
+    outline: 2px solid #c58b3d;
+    outline-offset: 2px;
+  }
+
+  .aviso-ok {
+    @apply text-sm text-[#3f6b2a];
+  }
+
+  .aviso-erro {
+    @apply text-sm text-[#8b2a1e];
+  }
+
+  .aviso-atencao {
+    @apply text-sm text-amber-900;
+  }
+
+  /* Selo com a inicial: o "brasao" da ficha do aventureiro e da loja sem logo. */
+  .selo {
+    @apply flex shrink-0 items-center justify-center rounded-full font-medieval font-bold text-candlelight-gold;
+    background: radial-gradient(circle at 35% 30%, #6b4426 0%, #4b2e19 55%, #2c190d 100%);
+    box-shadow: 0 0 0 3px #c58b3d, 0 0 0 6px rgba(28, 15, 10, 0.35);
+  }
+
+  .campo-skeleton {
+    color: transparent !important;
+    caret-color: transparent;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgba(28, 15, 10, 0.08) 25%, rgba(255, 255, 255, 0.85) 37%, rgba(28, 15, 10, 0.08) 63%);
+    background-size: 400% 100%;
+    animation: campo-skeleton 1.4s ease infinite;
+  }
+
+  .campo-skeleton:disabled {
+    opacity: 1;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .campo-skeleton::-webkit-calendar-picker-indicator {
+    opacity: 0;
+  }
+}
+
+@keyframes campo-skeleton {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campo-skeleton {
+    animation: none;
+    background: rgba(28, 15, 10, 0.08);
+  }
+}

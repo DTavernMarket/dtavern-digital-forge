@@ -13,6 +13,10 @@ Visao geral, roadmap e conta de teste no `AGENTS.md` da raiz do monorepo.
 - **Estilo:** Tailwind CSS 3.4 (tema medieval/taverna em `tailwind.config.js`: `tavern-wood`,
   `candlelight-gold`, `brass-accent`, `warm-amber`, `scroll-beige`, `midnight-brown`, `stone-gray`...);
   CSS global em `src/styles.css`. **PrimeNG** esta instalado, mas nenhuma pagina usa.
+- **Area da conta** (`/conta`, `/conta/loja`): use as classes globais de `styles.css` (`folha`, `secao-folha`,
+  `titulo-secao`, `explicacao-secao`, `rotulo`, `campo`, `ajuda`, `botao-principal`/`-secundario`/`-perigo`,
+  `aviso-ok`/`-erro`, `selo`, `campo-skeleton`) em vez de repetir utilitarios: cada pagina e uma folha de
+  pergaminho dividida em secoes (titulo a esquerda e campos a direita a partir de `xl`).
 - **Auth:** Firebase (email/senha). Token JWT mantido **so em memoria** (BehaviorSubject), nao em localStorage.
 
 ## Como rodar e testar
