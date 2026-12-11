@@ -29,62 +29,167 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
   standalone: true,
   imports: [FormsModule, RouterLink],
   template: `
-    <div class="mb-6 flex flex-col items-center">
-      <h1 class="mb-1 text-2xl font-medieval font-bold text-scroll-beige md:text-3xl">Minha loja</h1>
-      <p class="text-xs text-scroll-beige/70 md:text-sm">Visualize e gerencie as informações da sua loja</p>
-    </div>
-
     @if (!carregando() && !loja()) {
-      <section class="card-padrao rounded-xl p-5 sm:p-6">
-        <p class="mb-4 text-sm text-midnight-brown/80">Você não tem nenhuma loja.</p>
-        <button
-          type="button"
-          (click)="criarMinhaLoja()"
-          class="min-h-[44px] rounded-lg bg-candlelight-gold px-6 py-2 font-semibold text-tavern-wood"
-        >
-          Criar minha loja
-        </button>
-      </section>
+      <div class="folha">
+        <section class="secao-folha">
+          <div>
+            <h1 class="titulo-secao">Minha loja</h1>
+            <p class="explicacao-secao">Você ainda não tem uma loja.</p>
+          </div>
+          <div class="space-y-4">
+            <p class="text-sm leading-relaxed text-midnight-brown/80">
+              Com uma loja você publica mapas, tokens, aventuras e o que mais criar para as mesas de RPG.
+            </p>
+            <button type="button" (click)="criarMinhaLoja()" class="botao-principal">Criar minha loja</button>
+          </div>
+        </section>
+      </div>
     } @else {
-      <div class="mx-auto flex max-w-3xl flex-col gap-16">
+      <div class="flex flex-col gap-8">
         @if (erroGeral()) {
-          <p class="text-sm text-red-300">{{ erroGeral() }}</p>
+          <p class="rounded-lg bg-[#8b2a1e]/15 px-4 py-3 text-sm text-red-200">{{ erroGeral() }}</p>
         }
 
         @if (avisoCriada()) {
-          <div class="card-padrao rounded-xl border-l-4 border-candlelight-gold p-4 sm:p-5" role="status">
-            <p class="font-semibold text-midnight-brown">Sua loja foi criada!</p>
-            <p class="mt-1 text-sm text-midnight-brown/80">
-              Complete a página da loja com um banner e as suas redes sociais, logo abaixo.
-            </p>
+          <div class="rounded-xl border border-candlelight-gold/50 bg-candlelight-gold/10 px-5 py-4 text-scroll-beige" role="status">
+            <p class="font-semibold text-candlelight-gold">Sua loja foi criada.</p>
+            <p class="mt-1 text-sm text-scroll-beige/80">Coloque um banner e as suas redes sociais para a página da loja ficar completa.</p>
             @if (avisoLogoFalhou()) {
-              <p class="mt-2 text-sm text-red-800">Não foi possível enviar a logo. Tente de novo em Identidade visual.</p>
+              <p class="mt-2 text-sm text-red-200">Não foi possível enviar a logo. Envie de novo pelo botão ao lado da logo.</p>
             }
           </div>
         }
 
+        <!-- Letreiro: banner e logo como aparecem para quem visita a loja, editaveis no lugar. -->
+        <section class="folha overflow-hidden" aria-labelledby="nome-loja-titulo">
+          <div
+            #quadroBanner
+            id="quadro-banner"
+            class="quadro-imagem relative aspect-[3/1] w-full overflow-hidden bg-midnight-brown/15"
+            [class.campo-skeleton]="carregando()"
+            [class.quadro-reposicionando]="reposicionando() === 'banner'"
+            [class.quadro-ocupado]="enviandoImagem() === 'banner' || removendoImagem() === 'banner'"
+            [attr.tabindex]="reposicionando() === 'banner' ? 0 : null"
+            [attr.role]="reposicionando() === 'banner' ? 'group' : null"
+            [attr.aria-label]="reposicionando() === 'banner' ? 'Arraste a imagem ou use as setas do teclado para ajustar o enquadramento do banner' : null"
+            (pointerdown)="iniciarArraste('banner', $event, quadroBanner)"
+            (pointermove)="arrastar($event)"
+            (pointerup)="terminarArraste($event)"
+            (pointercancel)="terminarArraste($event)"
+            (keydown)="moverComTeclado('banner', $event, quadroBanner)"
+          >
+            @if (urlImagem('banner')) {
+              <img [src]="urlImagem('banner')" alt="Banner da loja" draggable="false" class="h-full w-full select-none object-cover" [style.object-position]="objectPositionDe('banner')" />
+              @if (reposicionando() === 'banner') {
+                <span class="dica-arraste">{{ semSobra() ? 'A imagem já aparece inteira' : 'Arraste para ajustar' }}</span>
+              }
+              <div class="barra-imagem right-2 top-2" (pointerdown)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+                @if (reposicionando() === 'banner') {
+                  <button type="button" class="opcao-imagem" (click)="salvarPosicao('banner')" [disabled]="salvandoPosicao()">{{ salvandoPosicao() ? 'Salvando...' : 'Salvar posição' }}</button>
+                  <button type="button" class="opcao-imagem" (click)="cancelarReposicao()" [disabled]="salvandoPosicao()">Cancelar</button>
+                } @else {
+                  <label for="arquivo-banner" class="opcao-imagem" [class.cursor-pointer]="!imagemOcupada()" [class.opcao-desativada]="carregando() || imagemOcupada()">{{ enviandoImagem() === 'banner' ? 'Enviando...' : 'Trocar banner' }}</label>
+                  <button type="button" class="opcao-imagem" (click)="iniciarReposicao('banner', quadroBanner)" [disabled]="imagemOcupada()">Reposicionar</button>
+                  <button type="button" class="opcao-imagem" (click)="removerImagem('banner')" [disabled]="imagemOcupada()">{{ removendoImagem() === 'banner' ? 'Removendo...' : 'Remover' }}</button>
+                }
+              </div>
+            } @else if (!carregando()) {
+              <div class="banner-vazio flex h-full items-center justify-center p-3">
+                <label for="arquivo-banner" class="inline-flex min-h-[40px] items-center rounded-lg bg-black/45 px-4 py-2 text-sm font-semibold text-candlelight-gold backdrop-blur-sm" [class.cursor-pointer]="!imagemOcupada()" [class.opacity-50]="imagemOcupada()" [class.pointer-events-none]="imagemOcupada()">
+                  {{ enviandoImagem() === 'banner' ? 'Enviando...' : 'Enviar banner' }}
+                </label>
+              </div>
+            }
+          </div>
+          <input id="arquivo-banner" type="file" class="sr-only" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem('banner', $event)" />
+
+          <div class="flex flex-col gap-4 px-5 pb-6 sm:flex-row sm:items-end sm:gap-6 sm:px-8">
+            <div
+              #quadroLogo
+              id="quadro-logo"
+              class="quadro-imagem relative -mt-12 h-28 w-28 shrink-0 overflow-hidden rounded-2xl border-4 border-[#f6eedf] bg-[#efe3cc] shadow-lg sm:-mt-16 sm:h-32 sm:w-32"
+              [class.campo-skeleton]="carregando()"
+              [class.quadro-reposicionando]="reposicionando() === 'logo'"
+              [class.quadro-ocupado]="enviandoImagem() === 'logo' || removendoImagem() === 'logo'"
+              [attr.tabindex]="reposicionando() === 'logo' ? 0 : null"
+              [attr.role]="reposicionando() === 'logo' ? 'group' : null"
+              [attr.aria-label]="reposicionando() === 'logo' ? 'Arraste a imagem ou use as setas do teclado para ajustar o enquadramento da logo' : null"
+              (pointerdown)="iniciarArraste('logo', $event, quadroLogo)"
+              (pointermove)="arrastar($event)"
+              (pointerup)="terminarArraste($event)"
+              (pointercancel)="terminarArraste($event)"
+              (keydown)="moverComTeclado('logo', $event, quadroLogo)"
+            >
+              @if (urlImagem('logo')) {
+                <img [src]="urlImagem('logo')" alt="Logo da loja" draggable="false" class="h-full w-full select-none object-cover" [style.object-position]="objectPositionDe('logo')" />
+                @if (reposicionando() === 'logo') {
+                  <span class="dica-arraste">{{ semSobra() ? 'Já aparece inteira' : 'Arraste' }}</span>
+                }
+              } @else if (!carregando()) {
+                <span class="selo h-full w-full rounded-none text-4xl !shadow-none" aria-hidden="true">{{ inicialLoja() }}</span>
+              }
+            </div>
+            <input id="arquivo-logo" type="file" class="sr-only" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem('logo', $event)" />
+
+            <div class="min-w-0 flex-1">
+              @if (carregando()) {
+                <span class="campo-skeleton block h-7 w-56 rounded" aria-hidden="true"></span>
+              } @else {
+                <h1 id="nome-loja-titulo" class="break-words font-medieval text-2xl font-bold leading-tight text-tavern-wood sm:text-3xl">{{ nomeOriginalPublico() }}</h1>
+                <p class="mt-1 text-sm text-midnight-brown/65">
+                  artesao/{{ dominioOriginalPublico() }}
+                  @if (!loja()!.ativo) { <span class="ml-2 rounded-full bg-midnight-brown/10 px-2 py-0.5 text-xs font-medium">Desativada</span> }
+                </p>
+              }
+              <div class="mt-3 flex flex-wrap gap-2" (keydown)="$event.stopPropagation()">
+                @if (reposicionando() === 'logo') {
+                  <button type="button" class="botao-mini botao-mini-forte" (click)="salvarPosicao('logo')" [disabled]="salvandoPosicao()">{{ salvandoPosicao() ? 'Salvando...' : 'Salvar posição da logo' }}</button>
+                  <button type="button" class="botao-mini" (click)="cancelarReposicao()" [disabled]="salvandoPosicao()">Cancelar</button>
+                } @else if (urlImagem('logo')) {
+                  <label for="arquivo-logo" class="botao-mini" [class.cursor-pointer]="!imagemOcupada()" [class.opcao-desativada]="carregando() || imagemOcupada()">{{ enviandoImagem() === 'logo' ? 'Enviando...' : 'Trocar logo' }}</label>
+                  <button type="button" class="botao-mini" (click)="iniciarReposicao('logo', quadroLogo)" [disabled]="imagemOcupada()">Reposicionar</button>
+                  <button type="button" class="botao-mini" (click)="removerImagem('logo')" [disabled]="imagemOcupada()">{{ removendoImagem() === 'logo' ? 'Removendo...' : 'Remover logo' }}</button>
+                } @else if (!carregando()) {
+                  <label for="arquivo-logo" class="botao-mini botao-mini-forte" [class.cursor-pointer]="!imagemOcupada()" [class.opcao-desativada]="imagemOcupada()">{{ enviandoImagem() === 'logo' ? 'Enviando...' : 'Enviar logo' }}</label>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-brass-accent/30 px-5 py-3 sm:px-8" aria-live="polite">
+            <p class="ajuda !mt-0">Logo quadrada, de 400×400 px ou maior. Banner no formato 3:1, de preferência 1500×500 px. JPG, PNG ou WebP, até 5 MB.</p>
+            @if (erroImagem().logo) { <p class="aviso-erro mt-1">Logo: {{ erroImagem().logo }}</p> }
+            @if (erroImagem().banner) { <p class="aviso-erro mt-1">Banner: {{ erroImagem().banner }}</p> }
+          </div>
+        </section>
+
         @if (!carregando() && loja()!.ativo) {
           <section aria-labelledby="titulo-produtos">
-            <div class="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-brass-accent/50 pb-2">
-              <h2 id="titulo-produtos" class="text-xl font-medieval font-bold tracking-wide text-scroll-beige">Produtos</h2>
-              <a routerLink="/conta/loja/produtos/novo" class="inline-flex min-h-[44px] items-center rounded-lg bg-candlelight-gold px-4 py-2 text-sm font-semibold text-tavern-wood hover:bg-warm-amber">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 id="titulo-produtos" class="font-medieval text-xl font-bold text-scroll-beige">
+                Produtos
+                @if (produtos().length) { <span class="ml-1 font-body text-base font-normal text-scroll-beige/55">({{ produtos().length }})</span> }
+              </h2>
+              <a routerLink="/conta/loja/produtos/novo" class="inline-flex min-h-[44px] items-center rounded-lg bg-candlelight-gold px-4 py-2 text-sm font-semibold text-tavern-wood transition-colors hover:bg-warm-amber focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-candlelight-gold">
                 Novo produto
               </a>
             </div>
-            <div class="card-padrao rounded-xl p-2 sm:p-3">
+            <div class="folha p-2">
               @if (carregandoProdutos()) {
-                <p class="p-3 text-sm text-midnight-brown/70">Carregando produtos...</p>
+                <p class="p-4 text-sm text-midnight-brown/70">Carregando produtos...</p>
               } @else if (erroProdutos()) {
-                <p class="p-3 text-sm text-red-800">{{ erroProdutos() }}</p>
+                <p class="aviso-erro p-4">{{ erroProdutos() }}</p>
               } @else if (!produtos().length) {
-                <p class="p-3 text-sm text-midnight-brown/80">Nenhum produto ainda. Comece pelo título e complete o resto quando quiser.</p>
+                <div class="px-4 py-8 text-center">
+                  <p class="font-medium text-midnight-brown">Sua estante está vazia.</p>
+                  <p class="mx-auto mt-1 max-w-sm text-sm text-midnight-brown/70">Comece só pelo título do primeiro produto. O resto você completa quando quiser.</p>
+                </div>
               } @else {
-                <ul class="divide-y divide-brass-accent/30">
+                <ul class="divide-y divide-brass-accent/25">
                   @for (produto of produtos(); track produto.id) {
                     <li>
-                      <a [routerLink]="['/conta/loja/produtos', produto.id, 'editar']"
-                         class="flex min-h-[64px] items-center gap-3 rounded-lg p-3 hover:bg-white/50 focus-visible:bg-white/50">
-                        <div class="relative h-12 w-16 shrink-0 overflow-hidden rounded-md border border-brass-accent/40 bg-midnight-brown/10">
+                      <a [routerLink]="['/conta/loja/produtos', produto.id, 'editar']" class="item-produto">
+                        <div class="relative h-14 w-20 shrink-0 overflow-hidden rounded-md border border-brass-accent/40 bg-midnight-brown/10">
                           @if (produto.capa?.url) {
                             @if (produto.ajusteCapa === 'INTEIRA') {
                               <img [src]="produto.capa!.url" alt="" class="absolute inset-0 h-full w-full scale-110 object-cover blur-sm brightness-75" />
@@ -96,14 +201,14 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
                         </div>
                         <div class="min-w-0 flex-1">
                           <p class="truncate font-semibold text-midnight-brown">{{ produto.nome }}</p>
-                          <p class="text-xs text-midnight-brown/70">
-                            {{ rotuloStatus[produto.status] }}
+                          <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-midnight-brown/70">
+                            <span class="status" [class.status-publicado]="produto.status === 'PUBLICADO'">{{ rotuloStatus[produto.status] }}</span>
                             @if (produto.pendenciasPublicacao.length) {
-                              · falta {{ produto.pendenciasPublicacao.length }} {{ produto.pendenciasPublicacao.length === 1 ? 'item' : 'itens' }} para publicar
+                              <span>Falta {{ produto.pendenciasPublicacao.length }} {{ produto.pendenciasPublicacao.length === 1 ? 'item' : 'itens' }} para publicar</span>
                             }
                           </p>
                         </div>
-                        <span class="shrink-0 text-sm text-midnight-brown/80">{{ precoDe(produto.preco) }}</span>
+                        <span class="shrink-0 text-sm font-medium tabular-nums text-midnight-brown/80">{{ precoDe(produto.preco) }}</span>
                       </a>
                     </li>
                   }
@@ -113,215 +218,126 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
           </section>
         }
 
-        <section>
-          <h2 class="mb-4 border-b border-brass-accent/50 pb-2 text-xl font-medieval font-bold tracking-wide text-scroll-beige">Dados da loja</h2>
-          <form (ngSubmit)="salvar()" class="card-padrao space-y-4 rounded-xl p-5 sm:p-6" [attr.aria-busy]="carregando()">
-            @if (!carregando() && !loja()!.ativo) {
-              <p class="text-sm text-midnight-brown/80">Esta loja está desativada.</p>
-            }
+        <div class="folha">
+          <section class="secao-folha" aria-labelledby="titulo-dados-loja">
             <div>
-              <label class="mb-2 block text-sm text-midnight-brown" for="nomeLoja">Nome da loja</label>
-              <input id="nomeLoja" name="nomeLoja" type="text" [attr.maxlength]="nomeMaximo" [ngModel]="nome" (ngModelChange)="nome = $event; limparAvisos()" [readonly]="carregando()" [class.campo-skeleton]="carregando()" class="w-full rounded-lg border border-brass-accent/50 bg-white/60 px-4 py-2 text-midnight-brown" />
+              <h2 id="titulo-dados-loja" class="titulo-secao">Dados da loja</h2>
+              <p class="explicacao-secao">O nome e a descrição aparecem no topo da página da loja.</p>
             </div>
-            <div>
-              <label class="mb-2 block text-sm text-midnight-brown" for="enderecoLoja">Endereço</label>
-              <input id="enderecoLoja" name="enderecoLoja" type="text" [attr.maxlength]="dominioMaximo" [ngModel]="dominio" (ngModelChange)="aoMudarEndereco($event)" [readonly]="carregando()" [class.campo-skeleton]="carregando()" autocapitalize="none" spellcheck="false" class="w-full rounded-lg border border-brass-accent/50 bg-white/60 px-4 py-2 text-midnight-brown" />
-              <p class="mt-1 text-xs text-midnight-brown/70">De 1 a 150 caracteres, só com letras minúsculas, números e hífen. Não pode começar nem terminar com hífen. O espaço vira hífen.</p>
-              @if (!carregando() && dominio !== dominioOriginalPublico()) {
-                <p class="mt-2 text-sm text-midnight-brown">Ao trocar o endereço, links antigos da sua loja que você já divulgou deixam de funcionar.</p>
+            <form (ngSubmit)="salvar()" class="space-y-5" [attr.aria-busy]="carregando()">
+              @if (!carregando() && !loja()!.ativo) {
+                <p class="text-sm text-midnight-brown/80">Esta loja está desativada.</p>
               }
-              @if (!carregando() && dominio && !enderecoValido(dominio)) {
-                <p class="mt-2 text-sm text-red-800">Use só letras minúsculas, números e hífens, sem hífen no início ou no fim.</p>
-              }
-            </div>
-            <div>
-              <label class="mb-2 block text-sm text-midnight-brown" for="descricaoLoja">Descrição</label>
-              <textarea id="descricaoLoja" name="descricaoLoja" rows="5" [attr.maxlength]="descricaoMaxima" [ngModel]="descricao" (ngModelChange)="descricao = $event; limparAvisos()" [readonly]="carregando()" [class.campo-skeleton]="carregando()" class="w-full resize-y rounded-lg border border-brass-accent/50 bg-white/60 px-4 py-2 text-midnight-brown"></textarea>
-            </div>
-            <div>
-              <label class="mb-2 block text-sm text-midnight-brown" for="dataCriacaoLoja">Data de criação da loja</label>
-              <input id="dataCriacaoLoja" type="text" [value]="dataCriacao" disabled [class.campo-skeleton]="carregando()" class="w-full rounded-lg border border-brass-accent/40 bg-midnight-brown/5 px-4 py-2 text-midnight-brown/60" />
-            </div>
-            @if (mensagemDados()) {
-              <p class="text-sm text-especialidade-tag">{{ mensagemDados() }}</p>
-            }
-            @if (erroDados()) {
-              <p class="text-sm text-red-800">{{ erroDados() }}</p>
-            }
-            <button type="submit" [disabled]="carregando() || salvando() || !dadosAlterados()" class="min-h-[44px] rounded-lg bg-tavern-wood px-6 py-2 font-semibold text-candlelight-gold transition-all duration-200 enabled:cursor-pointer enabled:shadow-sm enabled:hover:-translate-y-0.5 enabled:hover:bg-midnight-brown enabled:hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
-              {{ salvando() ? 'Salvando...' : 'Salvar alterações' }}
-            </button>
-          </form>
-        </section>
-
-        <section>
-          <h2 class="mb-4 border-b border-brass-accent/50 pb-2 text-xl font-medieval font-bold tracking-wide text-scroll-beige">Identidade visual</h2>
-          <div class="card-padrao space-y-6 rounded-xl p-5 sm:p-6">
-            @for (tipo of tiposImagem; track tipo) {
               <div>
-                <span class="mb-2 block text-sm font-semibold text-midnight-brown">{{ tipo === 'logo' ? 'Logo' : 'Banner' }}</span>
-                <div
-                  #quadro
-                  [id]="'quadro-' + tipo"
-                  class="quadro-imagem relative overflow-hidden rounded-lg border border-brass-accent/50 bg-midnight-brown/10"
-                  [class]="tipo === 'logo' ? 'mx-auto h-56 w-56' : 'aspect-[3/1] w-full'"
-                  [class.campo-skeleton]="carregando()"
-                  [class.quadro-reposicionando]="reposicionando() === tipo"
-                  [class.quadro-ocupado]="enviandoImagem() === tipo || removendoImagem() === tipo"
-                  [attr.tabindex]="reposicionando() === tipo ? 0 : null"
-                  [attr.role]="reposicionando() === tipo ? 'group' : null"
-                  [attr.aria-label]="reposicionando() === tipo ? 'Arraste a imagem ou use as setas do teclado para ajustar o enquadramento' : null"
-                  (pointerdown)="iniciarArraste(tipo, $event, quadro)"
-                  (pointermove)="arrastar($event)"
-                  (pointerup)="terminarArraste($event)"
-                  (pointercancel)="terminarArraste($event)"
-                  (keydown)="moverComTeclado(tipo, $event, quadro)"
-                >
-                  @if (urlImagem(tipo)) {
-                    <img
-                      [src]="urlImagem(tipo)"
-                      [alt]="tipo === 'logo' ? 'Logo da loja' : 'Banner da loja'"
-                      draggable="false"
-                      class="h-full w-full select-none object-cover"
-                      [style.object-position]="objectPositionDe(tipo)"
-                    />
-                    @if (reposicionando() === tipo) {
-                      <span class="pointer-events-none absolute inset-0 m-auto h-max w-max max-w-[85%] rounded-md bg-black/60 px-3 py-1.5 text-center text-xs text-white">
-                        {{ semSobra() ? 'A imagem já aparece inteira' : 'Arraste para ajustar' }}
-                      </span>
-                    }
-
-                    <!-- Opcoes dentro da imagem, no canto superior direito (como a capa do Notion) -->
-                    <div
-                      class="barra-imagem absolute top-2 flex items-stretch divide-x divide-white/20 overflow-hidden rounded-md bg-black/60 text-xs text-white shadow-md backdrop-blur-sm"
-                      [class]="tipo === 'logo' ? 'barra-logo' : 'right-2'"
-                      (pointerdown)="$event.stopPropagation()"
-                      (keydown)="$event.stopPropagation()"
-                    >
-                      @if (reposicionando() === tipo) {
-                        <button type="button" class="opcao-imagem" (click)="salvarPosicao(tipo)" [disabled]="salvandoPosicao()">
-                          {{ salvandoPosicao() ? 'Salvando...' : 'Salvar posição' }}
-                        </button>
-                        <button type="button" class="opcao-imagem" (click)="cancelarReposicao()" [disabled]="salvandoPosicao()">Cancelar</button>
-                      } @else {
-                        <label
-                          [attr.for]="'arquivo-' + tipo"
-                          class="opcao-imagem"
-                          [class.cursor-pointer]="!imagemOcupada()"
-                          [class.opcao-desativada]="carregando() || imagemOcupada()"
-                        >
-                          {{ enviandoImagem() === tipo ? 'Enviando...' : 'Trocar' }}
-                        </label>
-                        <button type="button" class="opcao-imagem" (click)="iniciarReposicao(tipo, quadro)" [disabled]="imagemOcupada()">Reposicionar</button>
-                        <button type="button" class="opcao-imagem" (click)="removerImagem(tipo)" [disabled]="imagemOcupada()">
-                          {{ removendoImagem() === tipo ? 'Removendo...' : 'Remover' }}
-                        </button>
-                      }
-                    </div>
-                  } @else if (!carregando()) {
-                    <div class="flex h-full flex-col items-center justify-center gap-3 px-2 text-center">
-                      <span class="text-sm text-midnight-brown/60">{{ tipo === 'logo' ? 'Sem logo' : 'Sem banner' }}</span>
-                      <label
-                        [attr.for]="'arquivo-' + tipo"
-                        class="inline-flex min-h-[40px] items-center rounded-lg bg-tavern-wood px-4 py-2 text-sm font-semibold text-candlelight-gold"
-                        [class.cursor-pointer]="!imagemOcupada()"
-                        [class.opacity-50]="imagemOcupada()"
-                        [class.pointer-events-none]="imagemOcupada()"
-                      >
-                        {{ enviandoImagem() === tipo ? 'Enviando...' : (tipo === 'logo' ? 'Enviar logo' : 'Enviar banner') }}
-                      </label>
-                    </div>
-                  }
+                <label class="rotulo" for="nomeLoja">Nome da loja</label>
+                <input id="nomeLoja" name="nomeLoja" type="text" [attr.maxlength]="nomeMaximo" [ngModel]="nome" (ngModelChange)="nome = $event; limparAvisos()" [readonly]="carregando()" [class.campo-skeleton]="carregando()" class="campo" />
+              </div>
+              <div>
+                <label class="rotulo" for="enderecoLoja">Endereço</label>
+                <div class="flex items-stretch">
+                  <span class="inline-flex items-center rounded-l-lg border border-r-0 border-brass-accent/45 bg-midnight-brown/5 px-3 text-sm text-midnight-brown/60" aria-hidden="true">artesao/</span>
+                  <input id="enderecoLoja" name="enderecoLoja" type="text" [attr.maxlength]="dominioMaximo" [ngModel]="dominio" (ngModelChange)="aoMudarEndereco($event)" [readonly]="carregando()" [class.campo-skeleton]="carregando()" autocapitalize="none" spellcheck="false" class="campo min-w-0 !rounded-l-none" aria-describedby="ajuda-endereco" />
                 </div>
-                <input [id]="'arquivo-' + tipo" type="file" class="sr-only" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem(tipo, $event)" />
-                <p class="mt-2 text-xs text-midnight-brown/70" [class.text-center]="tipo === 'logo'">
-                  {{ tipo === 'logo' ? 'Quadrada, de preferência 400×400 px ou maior.' : 'Formato 3:1, de preferência 1500×500 px.' }}
-                  JPG, PNG ou WebP, até 5 MB.
-                </p>
-                @if (erroImagem()[tipo]) {
-                  <p class="mt-2 text-sm text-red-800" [class.text-center]="tipo === 'logo'">{{ erroImagem()[tipo] }}</p>
+                <p id="ajuda-endereco" class="ajuda">Letras minúsculas, números e hífen, sem hífen no começo ou no fim. O espaço vira hífen.</p>
+                @if (!carregando() && dominio !== dominioOriginalPublico()) {
+                  <p class="aviso-atencao mt-2">Ao trocar o endereço, os links da loja que você já divulgou deixam de funcionar.</p>
+                }
+                @if (!carregando() && dominio && !enderecoValido(dominio)) {
+                  <p class="aviso-erro mt-2">Use só letras minúsculas, números e hífens, sem hífen no início ou no fim.</p>
                 }
               </div>
-            }
-          </div>
-        </section>
-
-        <section>
-          <h2 class="mb-4 border-b border-brass-accent/50 pb-2 text-xl font-medieval font-bold tracking-wide text-scroll-beige">Redes sociais</h2>
-          <form (ngSubmit)="salvarLinks()" class="card-padrao space-y-4 rounded-xl p-5 sm:p-6">
-            <p class="text-sm text-midnight-brown/80">Cole o endereço completo, começando com https://. Deixe em branco o que não usar.</p>
-            @for (definicao of definicoesLinks; track definicao.tipo) {
               <div>
-                <label class="mb-2 block text-sm text-midnight-brown" [attr.for]="'link-' + definicao.tipo">{{ definicao.rotulo }}</label>
-                <input
-                  [id]="'link-' + definicao.tipo"
-                  [name]="'link-' + definicao.tipo"
-                  type="url"
-                  inputmode="url"
-                  autocapitalize="none"
-                  spellcheck="false"
-                  maxlength="500"
-                  [placeholder]="definicao.exemplo"
-                  [ngModel]="links[definicao.tipo]"
-                  (ngModelChange)="links[definicao.tipo] = $event; limparAvisosLinks()"
-                  [readonly]="carregando()"
-                  [class.campo-skeleton]="carregando()"
-                  class="w-full rounded-lg border border-brass-accent/50 bg-white/60 px-4 py-2 text-midnight-brown"
-                />
-                @if (!carregando() && erroDoLink(definicao.tipo)) {
-                  <p class="mt-1 text-sm text-red-800">{{ erroDoLink(definicao.tipo) }}</p>
+                <label class="rotulo" for="descricaoLoja">Descrição</label>
+                <textarea id="descricaoLoja" name="descricaoLoja" rows="5" [attr.maxlength]="descricaoMaxima" [ngModel]="descricao" (ngModelChange)="descricao = $event; limparAvisos()" [readonly]="carregando()" [class.campo-skeleton]="carregando()" class="campo resize-y"></textarea>
+                <p class="ajuda text-right tabular-nums">{{ descricao.length }}/{{ descricaoMaxima }}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2" aria-live="polite">
+                <button type="submit" [disabled]="carregando() || salvando() || !dadosAlterados()" class="botao-principal">
+                  {{ salvando() ? 'Salvando...' : 'Salvar dados' }}
+                </button>
+                @if (mensagemDados()) { <p class="aviso-ok">{{ mensagemDados() }}</p> }
+                @if (erroDados()) { <p class="aviso-erro">{{ erroDados() }}</p> }
+              </div>
+              @if (dataCriacao) {
+                <p class="ajuda">Loja criada em {{ dataCriacao }}.</p>
+              }
+            </form>
+          </section>
+
+          <section class="secao-folha" aria-labelledby="titulo-redes">
+            <div>
+              <h2 id="titulo-redes" class="titulo-secao">Redes sociais</h2>
+              <p class="explicacao-secao">Cole o endereço completo, começando com https://. Deixe em branco o que não usar.</p>
+            </div>
+            <form (ngSubmit)="salvarLinks()" class="space-y-5">
+              <div class="grid gap-5 sm:grid-cols-2">
+                @for (definicao of definicoesLinks; track definicao.tipo) {
+                  <div>
+                    <label class="rotulo" [attr.for]="'link-' + definicao.tipo">{{ definicao.rotulo }}</label>
+                    <input
+                      [id]="'link-' + definicao.tipo"
+                      [name]="'link-' + definicao.tipo"
+                      type="url"
+                      inputmode="url"
+                      autocapitalize="none"
+                      spellcheck="false"
+                      maxlength="500"
+                      [placeholder]="definicao.exemplo"
+                      [ngModel]="links[definicao.tipo]"
+                      (ngModelChange)="links[definicao.tipo] = $event; limparAvisosLinks()"
+                      [readonly]="carregando()"
+                      [class.campo-skeleton]="carregando()"
+                      class="campo placeholder:text-midnight-brown/35"
+                    />
+                    @if (!carregando() && erroDoLink(definicao.tipo)) {
+                      <p class="aviso-erro mt-1">{{ erroDoLink(definicao.tipo) }}</p>
+                    }
+                  </div>
                 }
               </div>
-            }
-            @if (mensagemLinks()) {
-              <p class="text-sm text-especialidade-tag">{{ mensagemLinks() }}</p>
-            }
-            @if (erroLinks()) {
-              <p class="text-sm text-red-800">{{ erroLinks() }}</p>
-            }
-            <button type="submit" [disabled]="carregando() || salvandoLinks() || !linksAlterados() || temErroNosLinks()" class="min-h-[44px] rounded-lg bg-tavern-wood px-6 py-2 font-semibold text-candlelight-gold transition-all duration-200 enabled:cursor-pointer enabled:shadow-sm enabled:hover:-translate-y-0.5 enabled:hover:bg-midnight-brown enabled:hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
-              {{ salvandoLinks() ? 'Salvando...' : 'Salvar redes sociais' }}
-            </button>
-          </form>
-        </section>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2" aria-live="polite">
+                <button type="submit" [disabled]="carregando() || salvandoLinks() || !linksAlterados() || temErroNosLinks()" class="botao-principal">
+                  {{ salvandoLinks() ? 'Salvando...' : 'Salvar redes sociais' }}
+                </button>
+                @if (mensagemLinks()) { <p class="aviso-ok">{{ mensagemLinks() }}</p> }
+                @if (erroLinks()) { <p class="aviso-erro">{{ erroLinks() }}</p> }
+              </div>
+            </form>
+          </section>
 
-        <section>
-          <h2 class="mb-4 border-b border-brass-accent/50 pb-2 text-xl font-medieval font-bold tracking-wide text-scroll-beige">Segurança da loja</h2>
-          <div class="card-padrao rounded-xl p-5 sm:p-6">
-            @if (carregando() || loja()!.ativo) {
-              <p class="mb-4 text-sm text-midnight-brown/80">Sem vendas, a loja e os produtos são apagados. Se houver pelo menos uma venda, mesmo gratuita, a loja é desativada e os pedidos permanecem.</p>
-              <button
-                type="button"
-                (click)="abrirExclusao()"
-                [disabled]="carregando() || excluindo()"
-                class="min-h-[44px] rounded-lg bg-red-600 px-6 py-2 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Excluir loja
-              </button>
-            } @else {
-              <p class="text-sm text-midnight-brown/80">A loja já foi desativada. Os pedidos permanecem.</p>
-            }
-          </div>
-        </section>
+          <section class="secao-folha" aria-labelledby="titulo-excluir-loja">
+            <div>
+              <h2 id="titulo-excluir-loja" class="titulo-secao text-[#8b2a1e]">Excluir loja</h2>
+            </div>
+            <div class="space-y-4">
+              @if (carregando() || loja()!.ativo) {
+                <p class="text-sm leading-relaxed text-midnight-brown/80">Sem vendas, a loja e os produtos são apagados. Com pelo menos uma venda, mesmo gratuita, a loja é desativada e os pedidos ficam. Sua conta continua.</p>
+                <button type="button" (click)="abrirExclusao()" [disabled]="carregando() || excluindo()" class="botao-perigo">Excluir loja</button>
+              } @else {
+                <p class="text-sm text-midnight-brown/80">A loja já foi desativada. Os pedidos permanecem.</p>
+              }
+            </div>
+          </section>
+        </div>
       </div>
     }
 
     @if (modalExclusao()) {
-      <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" (click)="fecharExclusao()">
-        <div class="max-h-[90svh] w-full max-w-md overflow-y-auto card-padrao rounded-xl p-5 sm:p-6" (click)="$event.stopPropagation()">
-          <h3 class="mb-4 text-lg font-semibold text-midnight-brown">Excluir loja</h3>
-          <p class="mb-4 text-sm text-midnight-brown/80">
+      <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" (click)="fecharExclusao()">
+        <div role="dialog" aria-modal="true" aria-labelledby="titulo-modal-loja" class="folha max-h-[90svh] w-full max-w-md overflow-y-auto p-6" (click)="$event.stopPropagation()">
+          <h2 id="titulo-modal-loja" class="titulo-secao mb-3">Excluir a loja?</h2>
+          <p class="mb-5 text-sm leading-relaxed text-midnight-brown/80">
             Se a loja não tiver vendas, ela e os produtos serão apagados.
             Se houver pelo menos uma venda, mesmo gratuita, a loja e os produtos deixam de ficar ativos e os pedidos permanecem.
             Sua conta continua.
           </p>
           @if (erroExclusao()) {
-            <p class="mb-4 text-sm text-red-800">{{ erroExclusao() }}</p>
+            <p class="aviso-erro mb-4">{{ erroExclusao() }}</p>
           }
           <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button type="button" (click)="fecharExclusao()" class="rounded-lg border border-brass-accent/60 px-6 py-2 text-midnight-brown">Não</button>
-            <button type="button" (click)="confirmarExclusao()" [disabled]="excluindo()" class="rounded-lg bg-red-600 px-6 py-2 font-semibold text-white disabled:opacity-50">
-              {{ excluindo() ? 'Excluindo...' : 'Sim, excluir' }}
+            <button type="button" (click)="fecharExclusao()" class="botao-secundario">Manter loja</button>
+            <button type="button" (click)="confirmarExclusao()" [disabled]="excluindo()" class="botao-perigo-cheio">
+              {{ excluindo() ? 'Excluindo...' : 'Excluir loja' }}
             </button>
           </div>
         </div>
@@ -329,60 +345,44 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
     }
   `,
   styles: [`
-    .campo-skeleton {
-      color: transparent;
-      caret-color: transparent;
-      pointer-events: none;
-      background: linear-gradient(90deg, rgba(28, 15, 10, 0.08) 25%, rgba(255, 255, 255, 0.85) 37%, rgba(28, 15, 10, 0.08) 63%);
-      background-size: 400% 100%;
-      animation: campo-skeleton 1.4s ease infinite;
-    }
-
     .barra-imagem {
+      position: absolute;
+      display: flex;
+      align-items: stretch;
+      overflow: hidden;
+      border-radius: 0.5rem;
+      background: rgba(0, 0, 0, 0.6);
+      font-size: 0.75rem;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(4px);
       transition: opacity 150ms ease;
     }
 
-    /* Com mouse, as opcoes aparecem ao passar sobre a imagem (ou com foco pelo teclado);
+    .barra-imagem > * + * {
+      border-left: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    /* Com mouse, as opcoes do banner aparecem ao passar sobre ele (ou com foco pelo teclado);
        no toque nao ha hover, entao ficam sempre visiveis. */
     @media (hover: hover) {
-      .quadro-imagem .barra-imagem {
-        opacity: 0;
-      }
-
+      .quadro-imagem .barra-imagem { opacity: 0; }
       .quadro-imagem:hover .barra-imagem,
       .quadro-imagem:focus-within .barra-imagem,
       .quadro-reposicionando .barra-imagem,
-      .quadro-ocupado .barra-imagem {
-        opacity: 1;
-      }
-    }
-
-    /* Na logo (quadrada) a barra fica centralizada no topo, para caber inteira. */
-    .barra-logo {
-      left: 50%;
-      transform: translateX(-50%);
-    }
-
-    .barra-logo .opcao-imagem {
-      padding: 0 0.5rem;
+      .quadro-ocupado .barra-imagem { opacity: 1; }
     }
 
     .opcao-imagem {
       display: inline-flex;
       align-items: center;
-      min-height: 32px;
-      padding: 0 0.625rem;
+      min-height: 34px;
+      padding: 0 0.7rem;
       white-space: nowrap;
     }
 
-    .opcao-imagem:hover:not(:disabled):not(.opcao-desativada) {
-      background: rgba(255, 255, 255, 0.15);
-    }
-
-    .opcao-imagem:focus-visible {
-      outline: 2px solid #FFD36A;
-      outline-offset: -2px;
-    }
+    .opcao-imagem:hover:not(:disabled):not(.opcao-desativada) { background: rgba(255, 255, 255, 0.15); }
+    .opcao-imagem:focus-visible { outline: 2px solid #FFD36A; outline-offset: -2px; }
 
     .opcao-imagem:disabled,
     .opcao-desativada {
@@ -390,36 +390,92 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
       pointer-events: none;
     }
 
+    .dica-arraste {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      height: max-content;
+      width: max-content;
+      max-width: 85%;
+      border-radius: 0.375rem;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 0.35rem 0.7rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: #fff;
+    }
+
+    /* Banner sem imagem: tabuas de madeira em vez de um vazio cinza. */
+    .banner-vazio {
+      background:
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 22%),
+        linear-gradient(180deg, #6b4426, #4b2e19);
+    }
+
+    .botao-mini {
+      display: inline-flex;
+      min-height: 36px;
+      align-items: center;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(75, 46, 25, 0.3);
+      padding: 0 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #4B2E19;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .botao-mini:hover:not(:disabled):not(.opcao-desativada) {
+      border-color: #4B2E19;
+      background: rgba(75, 46, 25, 0.06);
+    }
+
+    .botao-mini-forte {
+      border-color: #4B2E19;
+      background: #4B2E19;
+      color: #FFD36A;
+    }
+
+    .botao-mini-forte:hover:not(:disabled):not(.opcao-desativada) { background: #1C0F0A; }
+    .botao-mini:focus-visible { outline: 2px solid #C58B3D; outline-offset: 2px; }
+    .botao-mini:disabled { opacity: 0.5; cursor: not-allowed; }
+
     .quadro-reposicionando {
       cursor: grab;
       touch-action: none;
       outline: 2px dashed #C58B3D;
-      outline-offset: 2px;
+      outline-offset: -4px;
     }
 
-    .quadro-reposicionando:active {
-      cursor: grabbing;
+    .quadro-reposicionando:active { cursor: grabbing; }
+    .quadro-reposicionando:focus-visible { outline-style: solid; }
+
+    .item-produto {
+      display: flex;
+      min-height: 72px;
+      align-items: center;
+      gap: 0.9rem;
+      border-radius: 0.6rem;
+      padding: 0.6rem 0.75rem;
+      transition: background-color 150ms ease;
     }
 
-    .quadro-reposicionando:focus-visible {
-      outline-style: solid;
+    .item-produto:hover,
+    .item-produto:focus-visible { background: rgba(255, 255, 255, 0.55); }
+    .item-produto:focus-visible { outline: 2px solid #C58B3D; outline-offset: -2px; }
+
+    .status {
+      border-radius: 9999px;
+      background: rgba(197, 139, 61, 0.2);
+      padding: 0.05rem 0.55rem;
+      font-weight: 600;
+      color: #7a4f22;
     }
 
-    .campo-skeleton:disabled {
-      opacity: 1;
-      -webkit-text-fill-color: transparent;
-    }
-
-    @keyframes campo-skeleton {
-      0% { background-position: 100% 0; }
-      100% { background-position: 0 0; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .campo-skeleton {
-        animation: none;
-        background: rgba(28, 15, 10, 0.08);
-      }
+    .status-publicado {
+      background: rgba(63, 107, 42, 0.15);
+      color: #3f6b2a;
     }
   `]
 })
@@ -454,6 +510,7 @@ export class MinhaLojaComponent implements OnInit {
   mensagemLinks = signal('');
   erroLinks = signal('');
   dominioOriginalPublico = signal('');
+  nomeOriginalPublico = signal('');
   reposicionando = signal<TipoImagemLoja | null>(null);
   rascunhoPosicao = signal<PosicaoImagem>(POSICAO_CENTRO);
   salvandoPosicao = signal(false);
@@ -488,6 +545,10 @@ export class MinhaLojaComponent implements OnInit {
     this.avisoCriada.set(params.has('criada'));
     this.avisoLogoFalhou.set(params.get('logo') === 'falhou');
     this.carregar();
+  }
+
+  inicialLoja(): string {
+    return (this.nomeOriginalPublico() || '?').trim().charAt(0).toUpperCase() || '?';
   }
 
   urlImagem(tipo: TipoImagemLoja): string | null {
@@ -868,6 +929,7 @@ export class MinhaLojaComponent implements OnInit {
     this.nomeOriginal = loja.nomeLoja;
     this.dominioOriginal = loja.dominio;
     this.dominioOriginalPublico.set(loja.dominio);
+    this.nomeOriginalPublico.set(loja.nomeLoja);
     this.descricaoOriginal = descricao;
     this.preencherLinks(loja);
   }
