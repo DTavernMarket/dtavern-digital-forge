@@ -27,6 +27,7 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
 @Component({
   selector: 'app-minha-loja',
   standalone: true,
+  host: { '(document:click)': 'aoClicarFora($event)' },
   imports: [FormsModule, RouterLink],
   template: `
     @if (!carregando() && !loja()) {
@@ -61,11 +62,11 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
         }
 
         <!-- Letreiro: banner e logo como aparecem para quem visita a loja, editaveis no lugar. -->
-        <section class="folha overflow-hidden" aria-labelledby="nome-loja-titulo">
+        <section class="folha" aria-labelledby="nome-loja-titulo">
           <div
             #quadroBanner
             id="quadro-banner"
-            class="quadro-imagem relative aspect-[3/1] w-full overflow-hidden bg-midnight-brown/15"
+            class="quadro-imagem relative aspect-[3/1] w-full overflow-hidden rounded-t-2xl bg-midnight-brown/15"
             [class.campo-skeleton]="carregando()"
             [class.quadro-reposicionando]="reposicionando() === 'banner'"
             [class.quadro-ocupado]="enviandoImagem() === 'banner' || removendoImagem() === 'banner'"
@@ -104,32 +105,65 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
           <input id="arquivo-banner" type="file" class="sr-only" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem('banner', $event)" />
 
           <div class="flex flex-col gap-4 px-5 pb-6 sm:flex-row sm:items-end sm:gap-6 sm:px-8">
-            <div
-              #quadroLogo
-              id="quadro-logo"
-              class="quadro-imagem relative -mt-12 h-28 w-28 shrink-0 overflow-hidden rounded-2xl border-4 border-[#f6eedf] bg-[#efe3cc] shadow-lg sm:-mt-16 sm:h-32 sm:w-32"
-              [class.campo-skeleton]="carregando()"
-              [class.quadro-reposicionando]="reposicionando() === 'logo'"
-              [class.quadro-ocupado]="enviandoImagem() === 'logo' || removendoImagem() === 'logo'"
-              [attr.tabindex]="reposicionando() === 'logo' ? 0 : null"
-              [attr.role]="reposicionando() === 'logo' ? 'group' : null"
-              [attr.aria-label]="reposicionando() === 'logo' ? 'Arraste a imagem ou use as setas do teclado para ajustar o enquadramento da logo' : null"
-              (pointerdown)="iniciarArraste('logo', $event, quadroLogo)"
-              (pointermove)="arrastar($event)"
-              (pointerup)="terminarArraste($event)"
-              (pointercancel)="terminarArraste($event)"
-              (keydown)="moverComTeclado('logo', $event, quadroLogo)"
-            >
-              @if (urlImagem('logo')) {
-                <img [src]="urlImagem('logo')" alt="Logo da loja" draggable="false" class="h-full w-full select-none object-cover" [style.object-position]="objectPositionDe('logo')" />
-                @if (reposicionando() === 'logo') {
-                  <span class="dica-arraste">{{ semSobra() ? 'Já aparece inteira' : 'Arraste' }}</span>
+            <div class="logo-editavel relative -mt-12 shrink-0 self-start sm:-mt-16 sm:self-auto" (keydown.escape)="fecharMenuLogo(true)">
+              <div
+                #quadroLogo
+                id="quadro-logo"
+                class="quadro-imagem relative h-28 w-28 overflow-hidden rounded-2xl border-4 border-[#f6eedf] bg-[#efe3cc] shadow-lg sm:h-32 sm:w-32"
+                [class.campo-skeleton]="carregando()"
+                [class.quadro-reposicionando]="reposicionando() === 'logo'"
+                [class.quadro-ocupado]="enviandoImagem() === 'logo' || removendoImagem() === 'logo'"
+                [attr.tabindex]="reposicionando() === 'logo' ? 0 : null"
+                [attr.role]="reposicionando() === 'logo' ? 'group' : null"
+                [attr.aria-label]="reposicionando() === 'logo' ? 'Arraste a imagem ou use as setas do teclado para ajustar o enquadramento da logo' : null"
+                (pointerdown)="iniciarArraste('logo', $event, quadroLogo)"
+                (pointermove)="arrastar($event)"
+                (pointerup)="terminarArraste($event)"
+                (pointercancel)="terminarArraste($event)"
+                (keydown)="moverComTeclado('logo', $event, quadroLogo)"
+              >
+                @if (urlImagem('logo')) {
+                  <img [src]="urlImagem('logo')" alt="Logo da loja" draggable="false" class="h-full w-full select-none object-cover" [style.object-position]="objectPositionDe('logo')" />
+                  @if (reposicionando() === 'logo') {
+                    <span class="dica-arraste">{{ semSobra() ? 'Já aparece inteira' : 'Arraste' }}</span>
+                  }
+                } @else if (!carregando()) {
+                  <span class="selo h-full w-full rounded-none text-4xl !shadow-none" aria-hidden="true">{{ inicialLoja() }}</span>
                 }
-              } @else if (!carregando()) {
-                <span class="selo h-full w-full rounded-none text-4xl !shadow-none" aria-hidden="true">{{ inicialLoja() }}</span>
+
+                @if (enviandoImagem() === 'logo' || removendoImagem() === 'logo') {
+                  <span class="dica-arraste">{{ enviandoImagem() === 'logo' ? 'Enviando...' : 'Removendo...' }}</span>
+                } @else if (!carregando() && reposicionando() !== 'logo') {
+                  <!-- A logo inteira e o botao de editar: escurece e mostra o lapis ao passar o mouse. -->
+                  <button
+                    #botaoLogo
+                    type="button"
+                    class="editar-logo"
+                    [class.editar-logo-aberto]="menuLogo()"
+                    [attr.aria-label]="urlImagem('logo') ? 'Editar logo' : 'Enviar logo'"
+                    [attr.aria-haspopup]="urlImagem('logo') ? 'menu' : null"
+                    [attr.aria-expanded]="urlImagem('logo') ? menuLogo() : null"
+                    [attr.aria-controls]="urlImagem('logo') ? 'menu-logo' : null"
+                    [disabled]="imagemOcupada()"
+                    (click)="aoClicarLogo(inputLogo)"
+                  >
+                    <svg class="lapis" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                  </button>
+                }
+              </div>
+
+              @if (menuLogo()) {
+                <div id="menu-logo" role="menu" aria-label="Opções da logo" class="menu-logo">
+                  <button type="button" role="menuitem" class="item-menu-logo" (click)="fecharMenuLogo(); inputLogo.click()">Trocar logo</button>
+                  <button type="button" role="menuitem" class="item-menu-logo" (click)="fecharMenuLogo(); iniciarReposicao('logo', quadroLogo)">Reposicionar</button>
+                  <button type="button" role="menuitem" class="item-menu-logo item-menu-perigo" (click)="fecharMenuLogo(); removerImagem('logo')">Remover logo</button>
+                </div>
               }
             </div>
-            <input id="arquivo-logo" type="file" class="sr-only" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem('logo', $event)" />
+            <input #inputLogo id="arquivo-logo" type="file" class="sr-only" tabindex="-1" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem('logo', $event)" />
 
             <div class="min-w-0 flex-1">
               @if (carregando()) {
@@ -141,18 +175,12 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
                   @if (!loja()!.ativo) { <span class="ml-2 rounded-full bg-midnight-brown/10 px-2 py-0.5 text-xs font-medium">Desativada</span> }
                 </p>
               }
-              <div class="mt-3 flex flex-wrap gap-2" (keydown)="$event.stopPropagation()">
-                @if (reposicionando() === 'logo') {
+              @if (reposicionando() === 'logo') {
+                <div class="mt-3 flex flex-wrap gap-2" (keydown)="$event.stopPropagation()">
                   <button type="button" class="botao-mini botao-mini-forte" (click)="salvarPosicao('logo')" [disabled]="salvandoPosicao()">{{ salvandoPosicao() ? 'Salvando...' : 'Salvar posição da logo' }}</button>
                   <button type="button" class="botao-mini" (click)="cancelarReposicao()" [disabled]="salvandoPosicao()">Cancelar</button>
-                } @else if (urlImagem('logo')) {
-                  <label for="arquivo-logo" class="botao-mini" [class.cursor-pointer]="!imagemOcupada()" [class.opcao-desativada]="carregando() || imagemOcupada()">{{ enviandoImagem() === 'logo' ? 'Enviando...' : 'Trocar logo' }}</label>
-                  <button type="button" class="botao-mini" (click)="iniciarReposicao('logo', quadroLogo)" [disabled]="imagemOcupada()">Reposicionar</button>
-                  <button type="button" class="botao-mini" (click)="removerImagem('logo')" [disabled]="imagemOcupada()">{{ removendoImagem() === 'logo' ? 'Removendo...' : 'Remover logo' }}</button>
-                } @else if (!carregando()) {
-                  <label for="arquivo-logo" class="botao-mini botao-mini-forte" [class.cursor-pointer]="!imagemOcupada()" [class.opcao-desativada]="imagemOcupada()">{{ enviandoImagem() === 'logo' ? 'Enviando...' : 'Enviar logo' }}</label>
-                }
-              </div>
+                </div>
+              }
             </div>
           </div>
 
@@ -441,6 +469,112 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
     .botao-mini:focus-visible { outline: 2px solid #C58B3D; outline-offset: 2px; }
     .botao-mini:disabled { opacity: 0.5; cursor: not-allowed; }
 
+    /* Logo: o quadro inteiro e o botao de editar. Escurece e mostra o lapis no hover/foco;
+       no toque (sem hover) fica so um selinho com o lapis no canto. */
+    .editar-logo {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      background: rgba(28, 15, 10, 0);
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }
+
+    .editar-logo .lapis {
+      width: 1.75rem;
+      height: 1.75rem;
+      opacity: 0;
+      transform: scale(0.85);
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+
+    .editar-logo:hover,
+    .editar-logo:focus-visible,
+    .editar-logo-aberto {
+      background: rgba(28, 15, 10, 0.5);
+    }
+
+    .editar-logo:hover .lapis,
+    .editar-logo:focus-visible .lapis,
+    .editar-logo-aberto .lapis {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .editar-logo:focus-visible {
+      outline: 2px solid #FFD36A;
+      outline-offset: -4px;
+    }
+
+    .editar-logo:disabled { cursor: not-allowed; }
+
+    @media (hover: none) {
+      .editar-logo { align-items: flex-end; justify-content: flex-end; padding: 0.35rem; }
+      .editar-logo .lapis {
+        width: 1.9rem;
+        height: 1.9rem;
+        padding: 0.4rem;
+        border-radius: 9999px;
+        background: rgba(28, 15, 10, 0.7);
+        opacity: 1;
+        transform: none;
+      }
+      .editar-logo-aberto { align-items: center; justify-content: center; }
+    }
+
+    .menu-logo {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 0.5rem);
+      z-index: 30;
+      display: flex;
+      min-width: 12rem;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: 0.75rem;
+      border: 1px solid rgba(197, 139, 61, 0.5);
+      background: #fbf6ec;
+      padding: 0.3rem;
+      box-shadow: 0 16px 32px -12px rgba(28, 15, 10, 0.55);
+      animation: abrir-menu 120ms ease-out;
+    }
+
+    .item-menu-logo {
+      display: flex;
+      min-height: 42px;
+      align-items: center;
+      border-radius: 0.5rem;
+      padding: 0 0.8rem;
+      text-align: left;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #1C0F0A;
+    }
+
+    .item-menu-logo:hover,
+    .item-menu-logo:focus-visible {
+      background: rgba(197, 139, 61, 0.18);
+      outline: none;
+    }
+
+    .item-menu-perigo { color: #8b2a1e; }
+    .item-menu-perigo:hover,
+    .item-menu-perigo:focus-visible { background: rgba(139, 42, 30, 0.1); }
+
+    @keyframes abrir-menu {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .menu-logo { animation: none; }
+      .editar-logo, .editar-logo .lapis { transition: none; }
+    }
+
     .quadro-reposicionando {
       cursor: grab;
       touch-action: none;
@@ -545,6 +679,40 @@ export class MinhaLojaComponent implements OnInit {
     this.avisoCriada.set(params.has('criada'));
     this.avisoLogoFalhou.set(params.get('logo') === 'falhou');
     this.carregar();
+  }
+
+  menuLogo = signal(false);
+
+  /** Com logo, abre o menu (trocar, reposicionar, remover); sem logo, ja abre a escolha do arquivo. */
+  aoClicarLogo(input: HTMLInputElement) {
+    if (this.imagemOcupada()) {
+      return;
+    }
+    if (!this.urlImagem('logo')) {
+      input.click();
+      return;
+    }
+    const abrir = !this.menuLogo();
+    this.menuLogo.set(abrir);
+    if (abrir) {
+      setTimeout(() => (document.querySelector('#menu-logo [role="menuitem"]') as HTMLElement | null)?.focus());
+    }
+  }
+
+  fecharMenuLogo(devolverFoco = false) {
+    if (!this.menuLogo()) {
+      return;
+    }
+    this.menuLogo.set(false);
+    if (devolverFoco) {
+      setTimeout(() => (document.querySelector('.editar-logo') as HTMLElement | null)?.focus());
+    }
+  }
+
+  aoClicarFora(evento: MouseEvent) {
+    if (this.menuLogo() && !(evento.target as Element | null)?.closest('.logo-editavel')) {
+      this.menuLogo.set(false);
+    }
   }
 
   inicialLoja(): string {
