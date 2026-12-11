@@ -54,7 +54,8 @@ app.config.ts  providers globais (router, http + interceptors, zoneless, animati
 | `login`, `cadastro`, `confirmar-conta`, `recuperar-senha`, `redefinir-senha` | autenticacao | - |
 | `aceitar-documentos` | `AceitarDocumentosComponent` (aceite bloqueante de versao nova) | `authGuard` |
 | `criar-loja` | `CriarLojaComponent` | `authGuard`, `emailConfirmadoGuard` (sem e-mail confirmado -> `/confirmar-conta`), `aceiteDocumentosGuard` |
-| `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` (sem loja, oferece `/criar-loja`) | `authGuard`, `aceiteDocumentosGuard` |
+| `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` (sem loja, oferece `/criar-loja`; lista os produtos) | `authGuard`, `aceiteDocumentosGuard` |
+| `conta/loja/produtos/novo`, `conta/loja/produtos/:id/editar` | `ProdutoFormComponent` (rascunho, capa com trocar/reposicionar/remover e ajuste inteira/preencher, arquivo por URL pre-assinada, "falta para publicar") | os de `conta` + `lojaOwnerGuard` |
 | `em-desenvolvimento` | `PaginaEmDesenvolvimentoComponent` | - |
 | `**` | redireciona para `em-desenvolvimento` | - |
 
@@ -69,7 +70,8 @@ A pagina publica da loja vira `/artesao/{endereco}` na F1.2 e a do produto chega
 | `artesao.service.ts` | Loja: `GET /lojas/me` (`getMeLoja`: 200 = tem loja, 404 = nao tem), `POST /lojas`, `GET /lojas/dominio/disponivel`, `PATCH /lojas/editar-loja`, `PUT/DELETE /lojas/me/{logo|banner}`, `PATCH /lojas/me/{logo|banner}/posicao`, `PUT /lojas/me/links`, `DELETE /lojas/deletar-loja`, `/client/lojas/{dominio}` (+ `/sobre`), `GET /lojas/{dominio}/todos-produtos`; `GET /lojas/vendas` e legado (501) |
 | `documentos-legais.service.ts` | `GET /client/documentos-legais` (+ `/{slug}`), `GET /usuarios/me/aceites-pendentes`, `POST /usuarios/me/aceites` |
 | `categoria-produto.service.ts` | `GET /categorias-produtos` |
-| `produto.service.ts` (legado) | CRUD, upload e download de produto, compra. Ainda passa nome normalizado onde o backend espera `idProduto` |
+| `gestao-produto.service.ts` | Gestao de produto pelo dono (F1.3): regras, criar/salvar rascunho, capa, envio do arquivo (POST `envio` -> PUT direto no bucket por XHR com progresso -> POST `confirmar`), download. `models/produto-gestao.ts` normaliza a resposta (a API omite campos nulos) |
+| `produto.service.ts` (legado) | Vitrine antiga, detalhe por nome e compra (`comprarProduto`, 501); o CRUD antigo saiu na F1.3 |
 | `cliente.service.ts` (legado) | Biblioteca e pedidos (501) e `/clientes/me` (removido no backend) |
 
 ## Autenticacao no cliente
@@ -77,10 +79,11 @@ A pagina publica da loja vira `/artesao/{endereco}` na F1.2 e a do produto chega
 1. `firebase.config.ts` inicializa o Firebase; login emite o ID Token (JWT).
 2. `auth.service.ts` guarda usuario+token em memoria e expoe `initialized$`. Nao ha roles nem claims:
    se a conta tem loja e o que `GET /lojas/me` responder.
-3. `auth.interceptor.ts` injeta `Authorization: Bearer <token>` nas requisicoes apos a inicializacao.
+3. `auth.interceptor.ts` injeta `Authorization: Bearer <token>` **so nas requisicoes para a API**
+   (`environment.apiBaseUrl`); URLs pre-assinadas do bucket e CDN nunca recebem o token.
 4. `auth.guard.ts` protege rotas autenticadas. Guard e so navegacao: quem garante a permissao e o
    backend (403 `ACESSO_NEGADO`). `loja-owner.guard.ts` (sem loja -> `/criar-loja`; `:dominio` de outra
-   loja -> `/conta/loja`) existe, mas nenhuma rota usa hoje; serve para as rotas de gestao da Fase 1.
+   loja -> `/conta/loja`) protege as rotas de gestao de produto.
 5. **Documentos legais:** o cadastro usa `app-aceite-documentos` (caixa nunca pre-marcada) e envia
    os ids das versoes vigentes em `documentosAceitos` (em `ACEITE_OBRIGATORIO`, recarrega as versoes).
    Conta com versao nova pendente vai para `/aceitar-documentos` (no login, pelo `aceiteDocumentosGuard`
@@ -101,7 +104,6 @@ endpoints atuais em vez de so religar):
 
 | O que | Fase |
 |-------|------|
-| `pages/cadastro-produto/`, `produto.service.ts` (CRUD/upload por nome) | F1.3 / F1.4 |
 | `pages/produto-detalhe/` (+ `comprarProduto`, `pagamento.model.ts`) | F1.5 / F2.3 |
 | `pages/biblioteca/`, `cliente.service.ts`, `venda.model.ts` | F3.2 |
 | `pages/minha-conta-pedidos/` | F3.3 |
@@ -116,6 +118,9 @@ Links que hoje caem em `/em-desenvolvimento`: "Minha biblioteca" da navbar (`/bi
 - **Logo e banner:** mostre sempre com `object-fit: cover` + `[style.object-position]="objectPosition(loja.posicaoLogo)"`
   (`models/identidade-loja.ts`). A API guarda so o ponto de foco (0 a 100) definido em "Reposicionar" na Minha loja;
   sem ele, a imagem aparece centralizada e o ajuste do artesao se perde.
+- **Capa do produto:** respeite `ajusteCapa`. `INTEIRA` = `object-fit: contain` com a propria imagem desfocada
+  atras (capas verticais aparecem completas); `PREENCHER` = `object-fit: cover` + `objectPosition(produto.posicaoCapa)`.
+  Vale para vitrine, pagina do produto (F1.5) e miniaturas (ver `produto-form` e a lista da `minha-loja`).
 
 - `environment.prod.ts` tem `apiBaseUrl` de exemplo (`api.exemplo.com`) e o Firebase de dev
   (`dtavern-marketplace`). Os dois mudam quando o projeto Firebase de producao for criado (F5.3).

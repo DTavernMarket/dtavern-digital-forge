@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, firstValueFrom, take } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { Artesao, LojaResponse } from '../models/artesao.model';
-import { PagedResult, ProdutoCompleto } from '../models/produto.model';
+import { PagedResult } from '../models/produto.model';
 import { AuthService } from './auth.service';
 import { MeResponseLoja } from '../models/auth.model';
 import { LinkSocial, PosicaoImagem, TipoImagemLoja } from '../models/identidade-loja';
@@ -203,26 +203,6 @@ export class ArtesaoService {
       switchMap(token => this.http.put<MeResponseLoja>(`${this.API_BASE}/lojas/me/links`, { links }, {
         headers: { Authorization: `Bearer ${token}` }
       }))
-    );
-  }
-
-  /**
-   * Lista todos os produtos da loja.
-   * Requer autenticação e que o usuário seja o dono da loja.
-   * @param dominio Domínio da loja
-   */
-  listarTodosProdutosLoja(dominio: string): Observable<ProdutoCompleto[]> {
-    return this.authService.getCurrentToken().pipe(
-      switchMap(token => {
-        return this.http.get<ProdutoCompleto[]>(
-          `${this.API_BASE}/lojas/${dominio}/todos-produtos`,
-          {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          }
-        );
-      })
     );
   }
 

@@ -12,10 +12,12 @@ import { RedefinirSenhaComponent } from './pages/redefinir-senha/redefinir-senha
 import { ContaComponent } from './pages/conta/conta.component';
 import { ContaLayoutComponent } from './pages/conta/conta-layout.component';
 import { MinhaLojaComponent } from './pages/conta/minha-loja.component';
+import { ProdutoFormComponent } from './pages/conta/produto-form.component';
 import { CriarLojaComponent } from './pages/criar-loja/criar-loja.component';
 import { authGuard } from './config/auth.guard';
 import { aceiteDocumentosGuard } from './config/aceite-documentos.guard';
 import { emailConfirmadoGuard } from './config/email-confirmado.guard';
+import { lojaOwnerGuard } from './config/loja-owner.guard';
 
 export const routes: Routes = [
   { path: '', component: PaginaInicialComponent },
@@ -49,7 +51,10 @@ export const routes: Routes = [
     canActivate: [authGuard, aceiteDocumentosGuard],
     children: [
       { path: '', component: ContaComponent },
-      { path: 'loja', component: MinhaLojaComponent }
+      { path: 'loja', component: MinhaLojaComponent },
+      // F1.3: cadastro e edicao de produto em rascunho (so o dono da loja ativa)
+      { path: 'loja/produtos/novo', component: ProdutoFormComponent, canActivate: [lojaOwnerGuard] },
+      { path: 'loja/produtos/:id/editar', component: ProdutoFormComponent, canActivate: [lojaOwnerGuard] }
     ]
   },
   { path: 'em-desenvolvimento', component: PaginaEmDesenvolvimentoComponent },

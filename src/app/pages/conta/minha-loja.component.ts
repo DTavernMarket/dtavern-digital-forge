@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MeResponseLoja } from '../../models/auth.model';
 import { DESCRICAO_LOJA_MAXIMA, DOMINIO_MAXIMO, enderecoValido, NOME_LOJA_MAXIMO } from '../../models/dominio-loja';
 import {
@@ -21,11 +21,13 @@ import {
   validarLinkSocial
 } from '../../models/identidade-loja';
 import { ArtesaoService } from '../../services/artesao.service';
+import { GestaoProdutoService } from '../../services/gestao-produto.service';
+import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produto-gestao';
 
 @Component({
   selector: 'app-minha-loja',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <div class="mb-6 flex flex-col items-center">
       <h1 class="mb-1 text-2xl font-medieval font-bold text-scroll-beige md:text-3xl">Minha loja</h1>
@@ -59,6 +61,56 @@ import { ArtesaoService } from '../../services/artesao.service';
               <p class="mt-2 text-sm text-red-800">Não foi possível enviar a logo. Tente de novo em Identidade visual.</p>
             }
           </div>
+        }
+
+        @if (!carregando() && loja()!.ativo) {
+          <section aria-labelledby="titulo-produtos">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-brass-accent/50 pb-2">
+              <h2 id="titulo-produtos" class="text-xl font-medieval font-bold tracking-wide text-scroll-beige">Produtos</h2>
+              <a routerLink="/conta/loja/produtos/novo" class="inline-flex min-h-[44px] items-center rounded-lg bg-candlelight-gold px-4 py-2 text-sm font-semibold text-tavern-wood hover:bg-warm-amber">
+                Novo produto
+              </a>
+            </div>
+            <div class="card-padrao rounded-xl p-2 sm:p-3">
+              @if (carregandoProdutos()) {
+                <p class="p-3 text-sm text-midnight-brown/70">Carregando produtos...</p>
+              } @else if (erroProdutos()) {
+                <p class="p-3 text-sm text-red-800">{{ erroProdutos() }}</p>
+              } @else if (!produtos().length) {
+                <p class="p-3 text-sm text-midnight-brown/80">Nenhum produto ainda. Comece pelo título e complete o resto quando quiser.</p>
+              } @else {
+                <ul class="divide-y divide-brass-accent/30">
+                  @for (produto of produtos(); track produto.id) {
+                    <li>
+                      <a [routerLink]="['/conta/loja/produtos', produto.id, 'editar']"
+                         class="flex min-h-[64px] items-center gap-3 rounded-lg p-3 hover:bg-white/50 focus-visible:bg-white/50">
+                        <div class="relative h-12 w-16 shrink-0 overflow-hidden rounded-md border border-brass-accent/40 bg-midnight-brown/10">
+                          @if (produto.capa?.url) {
+                            @if (produto.ajusteCapa === 'INTEIRA') {
+                              <img [src]="produto.capa!.url" alt="" class="absolute inset-0 h-full w-full scale-110 object-cover blur-sm brightness-75" />
+                              <img [src]="produto.capa!.url" alt="" class="relative h-full w-full object-contain" />
+                            } @else {
+                              <img [src]="produto.capa!.url" alt="" class="h-full w-full object-cover" [style.object-position]="posicaoDe(produto)" />
+                            }
+                          }
+                        </div>
+                        <div class="min-w-0 flex-1">
+                          <p class="truncate font-semibold text-midnight-brown">{{ produto.nome }}</p>
+                          <p class="text-xs text-midnight-brown/70">
+                            {{ rotuloStatus[produto.status] }}
+                            @if (produto.pendenciasPublicacao.length) {
+                              · falta {{ produto.pendenciasPublicacao.length }} {{ produto.pendenciasPublicacao.length === 1 ? 'item' : 'itens' }} para publicar
+                            }
+                          </p>
+                        </div>
+                        <span class="shrink-0 text-sm text-midnight-brown/80">{{ precoDe(produto.preco) }}</span>
+                      </a>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          </section>
         }
 
         <section>
@@ -414,6 +466,12 @@ export class MinhaLojaComponent implements OnInit {
     sobra: { x: number; y: number };
   } | null = null;
 
+  readonly rotuloStatus = ROTULO_STATUS;
+  produtos = signal<ProdutoGestao[]>([]);
+  carregandoProdutos = signal(false);
+  erroProdutos = signal('');
+  private gestaoProduto = inject(GestaoProdutoService);
+
   links: Record<TipoLinkSocial, string> = linksVazios();
   private linksOriginais: Record<TipoLinkSocial, string> = linksVazios();
 
@@ -768,10 +826,34 @@ export class MinhaLojaComponent implements OnInit {
       next: (loja) => {
         this.preencher(loja);
         this.carregando.set(false);
+        this.carregarProdutos(loja.dominio);
       },
       error: () => {
         this.loja.set(null);
         this.carregando.set(false);
+      }
+    });
+  }
+
+  posicaoDe(produto: ProdutoGestao): string {
+    return objectPosition(produto.posicaoCapa);
+  }
+
+  precoDe(preco: number | null): string {
+    return preco === null ? 'Sem preço' : formatarPreco(preco);
+  }
+
+  private carregarProdutos(dominio: string) {
+    this.carregandoProdutos.set(true);
+    this.erroProdutos.set('');
+    this.gestaoProduto.listarDaLoja(dominio).subscribe({
+      next: produtos => {
+        this.produtos.set(produtos);
+        this.carregandoProdutos.set(false);
+      },
+      error: () => {
+        this.carregandoProdutos.set(false);
+        this.erroProdutos.set('Não foi possível carregar os produtos. Recarregue a página.');
       }
     });
   }
