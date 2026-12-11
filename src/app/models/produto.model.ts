@@ -33,23 +33,6 @@ export interface PagedResult<T> {
   numberOfElements: number;
 }
 
-export interface ProdutoCompleto {
-  id: string;
-  categoriaCodigo: string;
-  descricao?: string;
-  gratuito: boolean;
-  disponivel: boolean;
-  nome: string;
-  nomeNormalizado: string;
-  valorUnitario: number;
-  promocaoPorcentagem?: number | null;
-  valorPromocional?: number | null;
-  nomeLoja: string;
-  dominioLoja: string;
-  midiaPreview: Midia;
-  midiaConteudo: Midia;
-}
-
 export interface CategoriaProduto {
   codigo: string;
   nome: string;

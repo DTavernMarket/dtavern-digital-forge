@@ -3,14 +3,25 @@ import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { AuthService } from '../services/auth.service';
 import { combineLatest, switchMap, take, filter, timeout, catchError, of } from 'rxjs';
+import { environment } from '../../environment/environment';
+
+/** O token so vai para a nossa API, nunca para outro host (ex.: bucket do arquivo do produto). */
+export function ehRequisicaoDaApi(url: string): boolean {
+  return url.startsWith(environment.apiBaseUrl);
+}
 
 /**
- * Interceptor HTTP que adiciona o token de autenticação às requisições.
+ * Interceptor HTTP que adiciona o token de autenticação às requisições da API
+ * (`environment.apiBaseUrl`); requisições para outros hosts seguem sem token.
  * Aguarda a inicialização do serviço de autenticação (reidratação de sessão)
  * antes de adicionar o token, garantindo que o token esteja sempre válido e atualizado.
  * O token é mantido apenas em memória e nunca é armazenado em localStorage/sessionStorage.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  if (!ehRequisicaoDaApi(req.url)) {
+    return next(req);
+  }
+
   const authService = inject(AuthService);
 
   // Aguardar inicialização do serviço de autenticação

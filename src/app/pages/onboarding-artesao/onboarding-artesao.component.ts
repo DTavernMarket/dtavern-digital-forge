@@ -152,6 +152,6 @@ export class OnboardingArtesaoComponent implements OnInit {
   }
 
   irParaNovoProduto(): void {
-    this.router.navigate(['/novo-produto']);
+    this.router.navigate(['/conta/loja/produtos/novo']);
   }
 }
