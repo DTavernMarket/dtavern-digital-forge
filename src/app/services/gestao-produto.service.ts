@@ -5,6 +5,7 @@ import { environment } from '../../environment/environment';
 import { PosicaoImagem } from '../models/identidade-loja';
 import {
   AjusteCapa,
+  DeclaracaoMarcada,
   DownloadArquivo,
   EnvioArquivo,
   EtapaEnvioArquivo,
@@ -15,7 +16,8 @@ import {
 } from '../models/produto-gestao';
 
 /**
- * Cadastro e edicao de produto pelo dono da loja (F1.3). O token vai pelo authInterceptor.
+ * Gestao de produto pelo dono da loja: cadastro e edicao (F1.3), publicar, despublicar e excluir
+ * (F1.4). O token vai pelo authInterceptor.
  *
  * O arquivo do produto (ate 500 MB) vai do navegador direto para o bucket privado, por uma
  * URL pre-assinada, e a API so confere e liga o objeto ao produto depois.
@@ -43,8 +45,21 @@ export class GestaoProdutoService {
     return this.http.post<ProdutoGestao>(this.API, dados).pipe(map(normalizarProduto));
   }
 
-  salvar(id: number, dados: ProdutoRascunho): Observable<ProdutoGestao> {
-    return this.http.put<ProdutoGestao>(`${this.API}/${id}`, dados).pipe(map(normalizarProduto));
+  /** Num produto publicado, mudar titulo ou descricao exige a declaracao. */
+  salvar(id: number, dados: ProdutoRascunho, declaracao?: DeclaracaoMarcada): Observable<ProdutoGestao> {
+    return this.http.put<ProdutoGestao>(`${this.API}/${id}`, { ...dados, declaracao }).pipe(map(normalizarProduto));
+  }
+
+  publicar(id: number, declaracao: DeclaracaoMarcada): Observable<ProdutoGestao> {
+    return this.http.post<ProdutoGestao>(`${this.API}/${id}/publicar`, { declaracao }).pipe(map(normalizarProduto));
+  }
+
+  despublicar(id: number): Observable<ProdutoGestao> {
+    return this.http.post<ProdutoGestao>(`${this.API}/${id}/despublicar`, null).pipe(map(normalizarProduto));
+  }
+
+  excluir(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.API}/${id}`);
   }
 
   enviarCapa(id: number, arquivo: File): Observable<ProdutoGestao> {
@@ -77,9 +92,10 @@ export class GestaoProdutoService {
 
   /**
    * Envia o arquivo do produto em tres passos: pede a URL de envio, faz o PUT direto no
-   * bucket (com progresso) e pede a API para conferir e ligar o arquivo ao produto.
+   * bucket (com progresso) e pede a API para conferir e ligar o arquivo ao produto. Num produto
+   * publicado, trocar o arquivo exige a declaracao.
    */
-  enviarArquivo(id: number, arquivo: File): Observable<EtapaEnvioArquivo> {
+  enviarArquivo(id: number, arquivo: File, declaracao?: DeclaracaoMarcada): Observable<EtapaEnvioArquivo> {
     return this.http
       .post<EnvioArquivo>(`${this.API}/${id}/arquivo/envio`, {
         nomeArquivo: arquivo.name,
@@ -94,6 +110,7 @@ export class GestaoProdutoService {
               .post<ProdutoGestao>(`${this.API}/${id}/arquivo/confirmar`, {
                 chave: envio.chave,
                 nomeArquivo: arquivo.name,
+                declaracao,
               })
               .pipe(map(produto => ({ tipo: 'concluido', produto: normalizarProduto(produto) }) as EtapaEnvioArquivo))
           )

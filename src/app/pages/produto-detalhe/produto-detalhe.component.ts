@@ -54,7 +54,7 @@ import { PagamentoPixResponse } from '../../models/pagamento.model';
             <nav class="text-sm text-scroll-beige/70 break-words">
               @if (produto.nomeLoja && produto.dominioLoja) {
                 <a
-                  [routerLink]="['/lojas', produto.dominioLoja]"
+                  [routerLink]="['/artesao', produto.dominioLoja]"
                   class="text-candlelight-gold hover:text-candlelight-gold/80 hover:underline transition-colors"
                 >
                   {{ produto.nomeLoja }}
@@ -107,7 +107,7 @@ import { PagamentoPixResponse } from '../../models/pagamento.model';
                 <p class="text-sm text-scroll-beige/70">
                   Criado por
                   <a
-                    [routerLink]="['/lojas', produto.dominioLoja]"
+                    [routerLink]="['/artesao', produto.dominioLoja]"
                     class="text-candlelight-gold hover:text-candlelight-gold/80 hover:underline transition-colors cursor-pointer"
                   >
                     {{ produto.nomeLoja }}

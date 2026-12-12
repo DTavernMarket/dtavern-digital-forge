@@ -5,6 +5,11 @@
 export const environment = {
   production: false,
   apiBaseUrl: 'https://dtavern-server-hml.up.railway.app/api/v1',
+  /**
+   * Endereco publico do site, usado nos links que o artesao divulga. Vazio = o endereco em que o
+   * site foi aberto (desenvolvimento e homologacao).
+   */
+  siteUrl: '' as string,
   firebaseConfig: {
     apiKey: 'AIzaSyCgF4TDJNsB76P079D3VBjzw3898JVz9U4',
     authDomain: 'dtavern-hml.firebaseapp.com',

@@ -4,12 +4,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { JanelaDeclaracaoComponent } from '../../components/janela-declaracao/janela-declaracao.component';
 import {
   AjusteCapa,
+  DeclaracaoMarcada,
   formatarPreco,
   formatarTamanho,
   lerPreco,
   listarExtensoes,
+  ofertaMudou,
   PendenciaPublicacao,
   ProdutoGestao,
   ProdutoRascunho,
@@ -31,6 +34,7 @@ import {
 } from '../../models/identidade-loja';
 import { CategoriaProdutoResponse, CategoriaProdutoService } from '../../services/categoria-produto.service';
 import { FalhaEnvioBucket, GestaoProdutoService } from '../../services/gestao-produto.service';
+import { mensagemDoErro } from '../../utils/erro-produto';
 
 const AVISO_CRIADO = 'produtoCriado';
 
@@ -44,20 +48,21 @@ const REGRAS_PADRAO: RegrasCadastroProduto = {
   capaFormatos: ['jpg', 'jpeg', 'png', 'webp'],
   arquivoTamanhoMaximoBytes: 500 * 1024 * 1024,
   arquivoExtensoes: ['pdf', 'png', 'jpg', 'jpeg', 'zip', 'mp3', 'wav'],
+  declaracaoTitularidade: { versao: '', texto: '' },
 };
 
 /**
- * Cadastro e edicao de produto em rascunho (F1.3): /conta/loja/produtos/novo e
- * /conta/loja/produtos/:id/editar. Publicar e da F1.4.
+ * Cadastro e edicao de produto: /conta/loja/produtos/novo e /conta/loja/produtos/:id/editar (F1.3).
+ * Publicar, e mudar arquivo, titulo ou descricao de um publicado, passam pela declaracao (F1.4).
  */
 @Component({
   selector: 'app-produto-form',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, JanelaDeclaracaoComponent],
   template: `
     <div class="mx-auto max-w-3xl">
-      <a routerLink="/conta/loja" class="mb-4 inline-flex min-h-[44px] items-center text-sm text-scroll-beige/80 underline-offset-4 hover:text-candlelight-gold hover:underline">
-        Voltar para minha loja
+      <a routerLink="/conta/loja/produtos" class="mb-4 inline-flex min-h-[44px] items-center text-sm text-scroll-beige/80 underline-offset-4 hover:text-candlelight-gold hover:underline">
+        Voltar para produtos
       </a>
 
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -91,7 +96,7 @@ const REGRAS_PADRAO: RegrasCadastroProduto = {
           @if (produto(); as p) {
             <section aria-labelledby="titulo-pendencias" class="rounded-xl border border-brass-accent/60 bg-midnight-brown/40 p-5 text-scroll-beige sm:p-6">
               @if (p.pendenciasPublicacao.length) {
-                <h2 id="titulo-pendencias" class="font-semibold text-candlelight-gold">Falta para publicar</h2>
+                <h2 id="titulo-pendencias" class="font-semibold text-candlelight-gold">{{ p.status === 'PUBLICADO' ? 'Falta completar' : 'Falta para publicar' }}</h2>
                 <ul class="mt-3 flex flex-wrap gap-2">
                   @for (pendencia of p.pendenciasPublicacao; track pendencia) {
                     <li>
@@ -102,11 +107,23 @@ const REGRAS_PADRAO: RegrasCadastroProduto = {
                     </li>
                   }
                 </ul>
-                <p class="mt-3 text-xs text-scroll-beige/70">O rascunho fica salvo. Só você vê este produto até publicar.</p>
+                @if (p.status !== 'PUBLICADO') {
+                  <p class="mt-3 text-xs text-scroll-beige/70">O que você já salvou fica guardado. Só você vê este produto até publicar.</p>
+                }
+              } @else if (p.status === 'PUBLICADO') {
+                <h2 id="titulo-pendencias" class="font-semibold text-candlelight-gold">Publicado na sua loja</h2>
+                <p class="mt-1 text-sm text-scroll-beige/80">O que você salvar aqui aparece na hora para quem visita a loja. Para tirar do ar, use Despublicar na lista de produtos.</p>
               } @else {
-                <h2 id="titulo-pendencias" class="font-semibold text-candlelight-gold">Tudo preenchido</h2>
-                <p class="mt-1 text-sm text-scroll-beige/80">O produto já tem tudo o que a publicação exige. A publicação de produtos será liberada em breve.</p>
+                <h2 id="titulo-pendencias" class="font-semibold text-candlelight-gold">Pronto para publicar</h2>
+                <p class="mt-1 text-sm text-scroll-beige/80">
+                  {{ alterado() ? 'Salve as alterações antes de publicar.' : 'O produto já tem tudo o que a publicação exige.' }}
+                </p>
+                <button type="button" (click)="pedirPublicacao()" [disabled]="alterado() || ocupado() || salvando()"
+                        class="mt-4 min-h-[44px] rounded-lg bg-candlelight-gold px-6 py-2 font-semibold text-tavern-wood transition-colors enabled:hover:bg-warm-amber disabled:cursor-not-allowed disabled:opacity-50">
+                  Publicar
+                </button>
               }
+              <a [routerLink]="['/conta/loja/produtos', p.id, 'previa']" class="mt-3 flex min-h-[44px] w-max items-center text-sm text-scroll-beige/85 underline underline-offset-4 hover:text-candlelight-gold">Ver prévia da página</a>
             </section>
           }
 
@@ -231,7 +248,7 @@ const REGRAS_PADRAO: RegrasCadastroProduto = {
               <div class="flex flex-col gap-3 border-t border-brass-accent/30 pt-5 sm:flex-row sm:items-center">
                 <button type="submit" [disabled]="carregando() || salvando() || (!!produto() && !alterado())"
                         class="min-h-[44px] rounded-lg bg-tavern-wood px-6 py-2 font-semibold text-candlelight-gold transition-all duration-200 enabled:cursor-pointer enabled:shadow-sm enabled:hover:-translate-y-0.5 enabled:hover:bg-midnight-brown enabled:hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">
-                  {{ salvando() ? 'Salvando...' : (produto() ? 'Salvar rascunho' : 'Criar rascunho') }}
+                  {{ salvando() ? 'Salvando...' : !produto() ? 'Criar rascunho' : produto()!.status === 'RASCUNHO' ? 'Salvar rascunho' : 'Salvar alterações' }}
                 </button>
                 <p class="text-sm" role="status" aria-live="polite"
                    [class]="erroSalvar() ? 'text-red-800' : 'text-especialidade-tag'">
@@ -303,9 +320,11 @@ const REGRAS_PADRAO: RegrasCadastroProduto = {
                         @if (!capaInteira()) {
                           <button type="button" class="opcao-imagem" (click)="iniciarReposicao(quadroCapa)" [disabled]="ocupado()">Reposicionar</button>
                         }
-                        <button type="button" class="opcao-imagem" (click)="removerCapa()" [disabled]="ocupado()">
-                          {{ removendoCapa() ? 'Removendo...' : 'Remover' }}
-                        </button>
+                        @if (produto()!.status !== 'PUBLICADO') {
+                          <button type="button" class="opcao-imagem" (click)="removerCapa()" [disabled]="ocupado()">
+                            {{ removendoCapa() ? 'Removendo...' : 'Remover' }}
+                          </button>
+                        }
                       }
                     </div>
                   } @else {
@@ -375,10 +394,12 @@ const REGRAS_PADRAO: RegrasCadastroProduto = {
                               class="min-h-[44px] rounded-lg border border-brass-accent/60 px-4 text-sm text-midnight-brown disabled:opacity-50">
                         {{ baixando() ? 'Gerando link...' : 'Baixar para conferir' }}
                       </button>
-                      <button type="button" (click)="removerArquivo()" [disabled]="ocupado()"
-                              class="min-h-[44px] rounded-lg border border-brass-accent/60 px-4 text-sm text-midnight-brown disabled:opacity-50">
-                        {{ removendoArquivo() ? 'Removendo...' : 'Remover' }}
-                      </button>
+                      @if (produto()!.status !== 'PUBLICADO') {
+                        <button type="button" (click)="removerArquivo()" [disabled]="ocupado()"
+                                class="min-h-[44px] rounded-lg border border-brass-accent/60 px-4 text-sm text-midnight-brown disabled:opacity-50">
+                          {{ removendoArquivo() ? 'Removendo...' : 'Remover' }}
+                        </button>
+                      }
                     </div>
                   </div>
                 }
@@ -421,6 +442,31 @@ const REGRAS_PADRAO: RegrasCadastroProduto = {
         </div>
       }
     </div>
+
+    @switch (declarando()) {
+      @case ('publicar') {
+        <app-janela-declaracao
+          [titulo]="'Publicar “' + produto()!.nome + '”'"
+          explicacao="O produto aparece na sua loja assim que você confirmar. Você pode despublicar quando quiser."
+          rotuloConfirmar="Publicar" rotuloOcupada="Publicando..."
+          [ocupada]="publicando()" [erro]="erroDeclaracao()"
+          (confirmar)="publicar($event)" (cancelar)="declarando.set(null)" />
+      }
+      @case ('salvar') {
+        <app-janela-declaracao
+          titulo="Salvar em produto publicado"
+          explicacao="Você mudou o título ou a descrição de um produto que já está na loja. Confirme a declaração para o novo conteúdo."
+          rotuloConfirmar="Salvar alterações" rotuloOcupada="Salvando..."
+          (confirmar)="enviarDados($event)" (cancelar)="declarando.set(null)" />
+      }
+      @case ('arquivo') {
+        <app-janela-declaracao
+          titulo="Trocar arquivo de produto publicado"
+          [explicacao]="'“' + arquivoEscolhido!.name + '” vai substituir o arquivo atual. Confirme a declaração para o novo arquivo.'"
+          rotuloConfirmar="Trocar arquivo"
+          (confirmar)="enviarArquivo(arquivoEscolhido!, $event)" (cancelar)="declarando.set(null)" />
+      }
+    }
   `,
   styles: [`
     .campo-skeleton {
@@ -564,6 +610,12 @@ export class ProdutoFormComponent implements OnInit {
   mensagemArquivo = signal('');
   private envioEmAndamento: Subscription | null = null;
 
+  /** Qual acao esta esperando a declaracao de titularidade (janela aberta). */
+  declarando = signal<'publicar' | 'salvar' | 'arquivo' | null>(null);
+  publicando = signal(false);
+  erroDeclaracao = signal('');
+  arquivoEscolhido: File | null = null;
+
   nome = '';
   descricao = '';
   codigoCategoria: string | null = null;
@@ -675,20 +727,29 @@ export class ProdutoFormComponent implements OnInit {
     if (!this.nome.trim() || this.erroPreco()) {
       return;
     }
+    if (this.produto()?.status === 'PUBLICADO' && this.original && ofertaMudou(this.original, this.rascunhoAtual())) {
+      this.declarando.set('salvar');
+      return;
+    }
+    this.enviarDados();
+  }
+
+  enviarDados(declaracao?: DeclaracaoMarcada) {
+    this.declarando.set(null);
     const dados = this.rascunhoAtual();
     const atual = this.produto();
     this.salvando.set(true);
     this.erroSalvar.set('');
     this.mensagemSalvar.set('');
 
-    const pedido = atual ? this.gestao.salvar(atual.id, dados) : this.gestao.criar(dados);
+    const pedido = atual ? this.gestao.salvar(atual.id, dados, declaracao) : this.gestao.criar(dados);
     pedido.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: produto => {
         this.salvando.set(false);
         this.tentouSalvar.set(false);
         this.preencher(produto);
         if (atual) {
-          this.mensagemSalvar.set('Rascunho salvo.');
+          this.mensagemSalvar.set(produto.status === 'RASCUNHO' ? 'Rascunho salvo.' : 'Alterações salvas.');
         } else {
           // A rota de edicao cria outra instancia desta tela: o aviso vai pelo state da navegacao.
           this.router.navigate(['/conta/loja/produtos', produto.id, 'editar'],
@@ -697,7 +758,34 @@ export class ProdutoFormComponent implements OnInit {
       },
       error: (erro: HttpErrorResponse) => {
         this.salvando.set(false);
-        this.erroSalvar.set(mensagemDoErro(erro, 'Não foi possível salvar o rascunho. Tente de novo.'));
+        this.erroSalvar.set(mensagemDoErro(erro, 'Não foi possível salvar. Tente de novo.'));
+      }
+    });
+  }
+
+  // --------------------------------------------------------------- publicar
+
+  pedirPublicacao() {
+    this.erroDeclaracao.set('');
+    this.declarando.set('publicar');
+  }
+
+  publicar(declaracao: DeclaracaoMarcada) {
+    const produto = this.produto();
+    if (!produto) {
+      return;
+    }
+    this.erroDeclaracao.set('');
+    this.publicando.set(true);
+    this.gestao.publicar(produto.id, declaracao).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: publicado => {
+        this.publicando.set(false);
+        this.declarando.set(null);
+        this.preencher(publicado);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.publicando.set(false);
+        this.erroDeclaracao.set(mensagemDoErro(e, 'Não foi possível publicar. Tente de novo.'));
       }
     });
   }
@@ -918,9 +1006,23 @@ export class ProdutoFormComponent implements OnInit {
       return;
     }
 
+    if (produto.status === 'PUBLICADO') {
+      this.arquivoEscolhido = arquivo;
+      this.declarando.set('arquivo');
+      return;
+    }
+    this.enviarArquivo(arquivo);
+  }
+
+  enviarArquivo(arquivo: File, declaracao?: DeclaracaoMarcada) {
+    this.declarando.set(null);
+    const produto = this.produto();
+    if (!produto) {
+      return;
+    }
     const trocando = !!produto.arquivo;
     this.envioArquivo.set({ nome: arquivo.name, percentual: 0, conferindo: false });
-    this.envioEmAndamento = this.gestao.enviarArquivo(produto.id, arquivo).subscribe({
+    this.envioEmAndamento = this.gestao.enviarArquivo(produto.id, arquivo, declaracao).subscribe({
       next: etapa => {
         if (etapa.tipo === 'progresso') {
           this.envioArquivo.set({ nome: arquivo.name, percentual: etapa.percentual, conferindo: false });
@@ -1095,19 +1197,4 @@ export class ProdutoFormComponent implements OnInit {
 function ordenarCategorias(categorias: CategoriaProdutoResponse[]): CategoriaProdutoResponse[] {
   return [...categorias].sort((a, b) =>
     (a.codigo === 'OUTROS' ? 1 : 0) - (b.codigo === 'OUTROS' ? 1 : 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
-}
-
-/** Mensagem do backend (ErrorResponse) ou o texto padrao. */
-function mensagemDoErro(erro: HttpErrorResponse | undefined, padrao: string): string {
-  const corpo = erro?.error;
-  if (corpo?.codigoErro === 'VALIDACAO_FALHOU' && corpo.detalhes) {
-    return corpo.detalhes;
-  }
-  if (erro?.status === 403) {
-    return corpo?.mensagem || 'Você só pode editar os produtos da sua loja.';
-  }
-  if (erro && erro.status >= 400 && erro.status < 500 && corpo?.mensagem) {
-    return corpo.mensagem;
-  }
-  return padrao;
 }

@@ -22,13 +22,16 @@ import {
 } from '../../models/identidade-loja';
 import { ArtesaoService } from '../../services/artesao.service';
 import { GestaoProdutoService } from '../../services/gestao-produto.service';
-import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produto-gestao';
+import { urlPublicaLoja } from '../../models/loja-publica';
+import { ProdutoGestao } from '../../models/produto-gestao';
+import { IconeLinkComponent } from '../../components/icone-link/icone-link.component';
+import { copiarTexto } from '../../utils/copiar-texto';
 
 @Component({
   selector: 'app-minha-loja',
   standalone: true,
   host: { '(document:click)': 'aoClicarFora($event)' },
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IconeLinkComponent],
   template: `
     @if (!carregando() && !loja()) {
       <div class="folha">
@@ -165,7 +168,7 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
             </div>
             <input #inputLogo id="arquivo-logo" type="file" class="sr-only" tabindex="-1" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem('logo', $event)" />
 
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 sm:pt-5">
               @if (carregando()) {
                 <span class="campo-skeleton block h-7 w-56 rounded" aria-hidden="true"></span>
               } @else {
@@ -174,6 +177,18 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
                   artesao/{{ dominioOriginalPublico() }}
                   @if (!loja()!.ativo) { <span class="ml-2 rounded-full bg-midnight-brown/10 px-2 py-0.5 text-xs font-medium">Desativada</span> }
                 </p>
+              }
+              @if (!carregando() && loja()!.ativo) {
+                <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <a [routerLink]="['/artesao', dominioOriginalPublico()]" class="botao-principal">Ver minha loja</a>
+                  <button type="button" class="botao-secundario !w-11 shrink-0 !px-0" aria-label="Copiar link da loja" title="Copiar link da loja" (click)="copiarLink()">
+                    <app-icone-link />
+                  </button>
+                  <span class="min-w-0 break-all text-sm" aria-live="polite">
+                    @if (avisoLink() === 'copiado') { <span class="aviso-ok">Link copiado.</span> }
+                    @if (avisoLink() === 'falhou') { Copie daqui: {{ linkDaLoja() }} }
+                  </span>
+                </div>
               }
               @if (reposicionando() === 'logo') {
                 <div class="mt-3 flex flex-wrap gap-2" (keydown)="$event.stopPropagation()">
@@ -193,55 +208,15 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
 
         @if (!carregando() && loja()!.ativo) {
           <section aria-labelledby="titulo-produtos">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <h2 id="titulo-produtos" class="font-medieval text-xl font-bold text-scroll-beige">
-                Produtos
-                @if (produtos().length) { <span class="ml-1 font-body text-base font-normal text-scroll-beige/55">({{ produtos().length }})</span> }
-              </h2>
-              <a routerLink="/conta/loja/produtos/novo" class="inline-flex min-h-[44px] items-center rounded-lg bg-candlelight-gold px-4 py-2 text-sm font-semibold text-tavern-wood transition-colors hover:bg-warm-amber focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-candlelight-gold">
-                Novo produto
-              </a>
-            </div>
-            <div class="folha p-2">
-              @if (carregandoProdutos()) {
-                <p class="p-4 text-sm text-midnight-brown/70">Carregando produtos...</p>
-              } @else if (erroProdutos()) {
-                <p class="aviso-erro p-4">{{ erroProdutos() }}</p>
-              } @else if (!produtos().length) {
-                <div class="px-4 py-8 text-center">
-                  <p class="font-medium text-midnight-brown">Sua estante está vazia.</p>
-                  <p class="mx-auto mt-1 max-w-sm text-sm text-midnight-brown/70">Comece só pelo título do primeiro produto. O resto você completa quando quiser.</p>
-                </div>
-              } @else {
-                <ul class="divide-y divide-brass-accent/25">
-                  @for (produto of produtos(); track produto.id) {
-                    <li>
-                      <a [routerLink]="['/conta/loja/produtos', produto.id, 'editar']" class="item-produto">
-                        <div class="relative h-14 w-20 shrink-0 overflow-hidden rounded-md border border-brass-accent/40 bg-midnight-brown/10">
-                          @if (produto.capa?.url) {
-                            @if (produto.ajusteCapa === 'INTEIRA') {
-                              <img [src]="produto.capa!.url" alt="" class="absolute inset-0 h-full w-full scale-110 object-cover blur-sm brightness-75" />
-                              <img [src]="produto.capa!.url" alt="" class="relative h-full w-full object-contain" />
-                            } @else {
-                              <img [src]="produto.capa!.url" alt="" class="h-full w-full object-cover" [style.object-position]="posicaoDe(produto)" />
-                            }
-                          }
-                        </div>
-                        <div class="min-w-0 flex-1">
-                          <p class="truncate font-semibold text-midnight-brown">{{ produto.nome }}</p>
-                          <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-midnight-brown/70">
-                            <span class="status" [class.status-publicado]="produto.status === 'PUBLICADO'">{{ rotuloStatus[produto.status] }}</span>
-                            @if (produto.pendenciasPublicacao.length) {
-                              <span>Falta {{ produto.pendenciasPublicacao.length }} {{ produto.pendenciasPublicacao.length === 1 ? 'item' : 'itens' }} para publicar</span>
-                            }
-                          </p>
-                        </div>
-                        <span class="shrink-0 text-sm font-medium tabular-nums text-midnight-brown/80">{{ precoDe(produto.preco) }}</span>
-                      </a>
-                    </li>
-                  }
-                </ul>
-              }
+            <div class="folha flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-5 sm:px-8">
+              <div class="min-w-0">
+                <h2 id="titulo-produtos" class="titulo-secao">Produtos</h2>
+                <p class="mt-1 text-sm text-midnight-brown/75" aria-live="polite">{{ resumoProdutos() }}</p>
+              </div>
+              <div class="flex flex-wrap gap-3">
+                @if (produtos().length) { <a routerLink="/conta/loja/produtos" class="botao-principal">Gerenciar produtos</a> }
+                <a routerLink="/conta/loja/produtos/novo" [class]="produtos().length ? 'botao-secundario' : 'botao-principal'">Novo produto</a>
+              </div>
             </div>
           </section>
         }
@@ -585,32 +560,6 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
     .quadro-reposicionando:active { cursor: grabbing; }
     .quadro-reposicionando:focus-visible { outline-style: solid; }
 
-    .item-produto {
-      display: flex;
-      min-height: 72px;
-      align-items: center;
-      gap: 0.9rem;
-      border-radius: 0.6rem;
-      padding: 0.6rem 0.75rem;
-      transition: background-color 150ms ease;
-    }
-
-    .item-produto:hover,
-    .item-produto:focus-visible { background: rgba(255, 255, 255, 0.55); }
-    .item-produto:focus-visible { outline: 2px solid #C58B3D; outline-offset: -2px; }
-
-    .status {
-      border-radius: 9999px;
-      background: rgba(197, 139, 61, 0.2);
-      padding: 0.05rem 0.55rem;
-      font-weight: 600;
-      color: #7a4f22;
-    }
-
-    .status-publicado {
-      background: rgba(63, 107, 42, 0.15);
-      color: #3f6b2a;
-    }
   `]
 })
 export class MinhaLojaComponent implements OnInit {
@@ -657,7 +606,6 @@ export class MinhaLojaComponent implements OnInit {
     sobra: { x: number; y: number };
   } | null = null;
 
-  readonly rotuloStatus = ROTULO_STATUS;
   produtos = signal<ProdutoGestao[]>([]);
   carregandoProdutos = signal(false);
   erroProdutos = signal('');
@@ -679,6 +627,17 @@ export class MinhaLojaComponent implements OnInit {
     this.avisoCriada.set(params.has('criada'));
     this.avisoLogoFalhou.set(params.get('logo') === 'falhou');
     this.carregar();
+  }
+
+  avisoLink = signal<'copiado' | 'falhou' | null>(null);
+
+  linkDaLoja(): string {
+    return urlPublicaLoja(this.dominioOriginalPublico());
+  }
+
+  async copiarLink() {
+    this.avisoLink.set(null);
+    this.avisoLink.set(await copiarTexto(this.linkDaLoja()) ? 'copiado' : 'falhou');
   }
 
   menuLogo = signal(false);
@@ -1064,12 +1023,19 @@ export class MinhaLojaComponent implements OnInit {
     });
   }
 
-  posicaoDe(produto: ProdutoGestao): string {
-    return objectPosition(produto.posicaoCapa);
-  }
-
-  precoDe(preco: number | null): string {
-    return preco === null ? 'Sem preço' : formatarPreco(preco);
+  resumoProdutos(): string {
+    if (this.carregandoProdutos()) {
+      return 'Carregando...';
+    }
+    if (this.erroProdutos()) {
+      return this.erroProdutos();
+    }
+    const total = this.produtos().length;
+    const publicados = this.produtos().filter(p => p.status === 'PUBLICADO').length;
+    if (!total) {
+      return 'Sua estante está vazia. Comece só pelo título do primeiro produto.';
+    }
+    return `${total} ${total === 1 ? 'produto' : 'produtos'}, ${publicados} ${publicados === 1 ? 'publicado' : 'publicados'} na loja.`;
   }
 
   private carregarProdutos(dominio: string) {
@@ -1097,6 +1063,7 @@ export class MinhaLojaComponent implements OnInit {
     this.nomeOriginal = loja.nomeLoja;
     this.dominioOriginal = loja.dominio;
     this.dominioOriginalPublico.set(loja.dominio);
+    this.avisoLink.set(null);
     this.nomeOriginalPublico.set(loja.nomeLoja);
     this.descricaoOriginal = descricao;
     this.preencherLinks(loja);
