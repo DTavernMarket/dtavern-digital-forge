@@ -132,7 +132,7 @@ export class OnboardingArtesaoComponent implements OnInit {
     if (!dominio) {
       return '';
     }
-    return `${window.location.origin}/lojas/${dominio}`;
+    return `${window.location.origin}/artesao/${dominio}`;
   }
 
   copiarUrlLoja(): void {
@@ -148,7 +148,7 @@ export class OnboardingArtesaoComponent implements OnInit {
   irParaMinhaLoja(): void {
     const dominio = this.minhaLoja()?.dominio;
     if (!dominio) return;
-    this.router.navigate(['/lojas', dominio]);
+    this.router.navigate(['/artesao', dominio]);
   }
 
   irParaNovoProduto(): void {

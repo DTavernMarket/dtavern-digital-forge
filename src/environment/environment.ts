@@ -8,6 +8,11 @@ export const environment = {
    * URL base da API backend (inclui `/api/v1`).
    */
   apiBaseUrl: 'http://localhost:8080/api/v1',
+  /**
+   * Endereco publico do site, usado nos links que o artesao divulga. Vazio = o endereco em que o
+   * site foi aberto (desenvolvimento e homologacao).
+   */
+  siteUrl: '' as string,
   firebaseConfig: {
     apiKey: 'AIzaSyB-zeSKQuVmP8JEHq3Qu9PJBLbaNwHGY6U',
     authDomain: 'dtavern-marketplace.firebaseapp.com',

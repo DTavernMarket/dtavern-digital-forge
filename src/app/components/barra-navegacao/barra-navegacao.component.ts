@@ -3,7 +3,12 @@ import { CommonModule, DOCUMENT } from '@angular/common';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { marcarIntencaoCriarLoja } from '../../models/intencao-criar-loja';
+import { LojaPublicaService } from '../../services/loja-publica.service';
+import { urlPublicaLoja } from '../../models/loja-publica';
+import { copiarTexto } from '../../utils/copiar-texto';
 import { Subscription, filter } from 'rxjs';
+
+const ROTULO_COPIAR = 'Copiar link da loja';
 
 @Component({
   selector: 'app-barra-navegacao',
@@ -48,7 +53,7 @@ import { Subscription, filter } from 'rxjs';
               <!-- Perfil -->
               <div class="relative hidden lg:block" #menuPerfilContainer>
                 <button 
-                  (click)="menuPerfilAberto.set(!menuPerfilAberto())"
+                  (click)="alternarMenuPerfil()"
                   class="flex items-center space-x-2 px-3 py-2 text-scroll-beige hover:text-candlelight-gold transition-colors rounded-lg hover:bg-tavern-wood/10"
                 >
                   @if(photoURL()){
@@ -70,7 +75,7 @@ import { Subscription, filter } from 'rxjs';
                 <!-- Menu Dropdown -->
                 <div 
                   *ngIf="menuPerfilAberto()"
-                  class="absolute right-0 mt-2 w-48 bg-midnight-brown/95 border border-brass-accent/40 rounded-lg shadow-xl z-50"
+                  class="absolute right-0 mt-2 w-56 bg-midnight-brown/95 border border-brass-accent/40 rounded-lg shadow-xl z-50"
                 >
                   <div class="py-2">
                     <button 
@@ -92,6 +97,23 @@ import { Subscription, filter } from 'rxjs';
                     >
                       Minha loja
                     </button>
+                    @if (enderecoMinhaLoja(); as endereco) {
+                      <a
+                        [routerLink]="['/artesao', endereco]"
+                        (click)="fecharMenuPerfil()"
+                        class="block w-full px-4 py-2 text-left text-scroll-beige hover:bg-tavern-wood/20 transition-colors text-sm"
+                      >
+                        Ver minha loja
+                      </a>
+                      <button
+                        type="button"
+                        (click)="copiarLinkDaLoja(endereco)"
+                        aria-live="polite"
+                        class="w-full px-4 py-2 text-left text-scroll-beige hover:bg-tavern-wood/20 transition-colors text-sm"
+                      >
+                        {{ rotuloCopiar() }}
+                      </button>
+                    }
                     
                     <div class="border-t border-brass-accent/30 my-1"></div>
                     <button 
@@ -183,6 +205,17 @@ import { Subscription, filter } from 'rxjs';
               <button type="button" (click)="irParaMeuPerfil()" class="py-3 text-left text-scroll-beige hover:text-candlelight-gold transition-colors">
                 Minha conta
               </button>
+              @if (enderecoMinhaLoja(); as endereco) {
+                <a routerLink="/conta/loja" class="py-3 text-scroll-beige hover:text-candlelight-gold transition-colors">
+                  Minha loja
+                </a>
+                <a [routerLink]="['/artesao', endereco]" class="py-3 text-scroll-beige hover:text-candlelight-gold transition-colors">
+                  Ver minha loja
+                </a>
+                <button type="button" (click)="copiarLinkDaLoja(endereco)" aria-live="polite" class="py-3 text-left text-scroll-beige hover:text-candlelight-gold transition-colors">
+                  {{ rotuloCopiar() }}
+                </button>
+              }
 
               <div class="border-t border-brass-accent/20 my-2"></div>
               <button type="button" (click)="realizarLogout()" class="py-3 text-left text-scroll-beige hover:text-candlelight-gold transition-colors">
@@ -225,12 +258,17 @@ export class BarraNavegacaoComponent implements OnInit, OnDestroy {
   private document = inject(DOCUMENT);
   private authSubscription?: Subscription;
   private routerSubscription?: Subscription;
+  private lojaPublica = inject(LojaPublicaService);
+  private minhaLojaSubscription?: Subscription;
 
   menuAberto = signal(false);
   menuPerfilAberto = signal(false);
   estaAutenticado = signal(false);
   displayName = signal<string | null>(null);
   photoURL = signal<string | null>(null);
+  /** Endereco da loja da conta; null enquanto nao se sabe ou se a conta nao tem loja. */
+  enderecoMinhaLoja = signal<string | null>(null);
+  rotuloCopiar = signal(ROTULO_COPIAR);
 
   constructor() {
     effect(() => {
@@ -253,6 +291,7 @@ export class BarraNavegacaoComponent implements OnInit, OnDestroy {
       } else {
         // Limpar informações se não estiver autenticado
         this.displayName.set(null);
+        this.enderecoMinhaLoja.set(null);
       }
     });
   }
@@ -263,11 +302,34 @@ export class BarraNavegacaoComponent implements OnInit, OnDestroy {
       this.authSubscription.unsubscribe();
     }
     this.routerSubscription?.unsubscribe();
+    this.minhaLojaSubscription?.unsubscribe();
     this.document.body.style.overflow = '';
   }
 
   alternarMenuMobile() {
     this.menuAberto.set(!this.menuAberto());
+    if (this.menuAberto()) {
+      this.conferirMinhaLoja();
+    }
+  }
+
+  alternarMenuPerfil() {
+    this.menuPerfilAberto.set(!this.menuPerfilAberto());
+    if (this.menuPerfilAberto()) {
+      this.conferirMinhaLoja();
+    }
+  }
+
+  /** So ao abrir o menu: assim as paginas publicas nao consultam a loja a cada visita. */
+  private conferirMinhaLoja() {
+    this.rotuloCopiar.set(ROTULO_COPIAR);
+    this.minhaLojaSubscription?.unsubscribe();
+    this.minhaLojaSubscription = this.lojaPublica.minhaLojaOuNull()
+      .subscribe(loja => this.enderecoMinhaLoja.set(loja?.dominio ?? null));
+  }
+
+  async copiarLinkDaLoja(endereco: string) {
+    this.rotuloCopiar.set(await copiarTexto(urlPublicaLoja(endereco)) ? 'Link copiado' : 'Não foi possível copiar');
   }
 
   fecharMenuMobile() {

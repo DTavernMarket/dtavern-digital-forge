@@ -71,7 +71,7 @@ import { ClienteService } from '../../services/cliente.service';
                       <p class="text-scroll-beige/70 text-sm">
                         Loja:
                         <a
-                          [routerLink]="['/lojas', pedido.produto.dominioLoja]"
+                          [routerLink]="['/artesao', pedido.produto.dominioLoja]"
                           class="text-candlelight-gold hover:underline"
                         >
                           {{ pedido.produto.nomeLoja }}

@@ -2,3 +2,11 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Image CDN: reduz logo e banner das lojas para a pre-visualizacao do link (F1.2). So aceita as
+# imagens de loja do CDN publico (r2.dev ou um subdominio proprio); se o dominio do CDN mudar, ajuste aqui.
+[images]
+  remote_images = [
+    "https://pub-[a-z0-9]+\\.r2\\.dev/lojas/.*",
+    "https://[a-z0-9-]+\\.dtavern\\.com\\.br/lojas/.*"
+  ]

@@ -5,6 +5,11 @@
 export const environment = {
   production: true,
   apiBaseUrl: 'https://api.exemplo.com/api/v1',
+  /**
+   * Endereco publico do site, usado nos links que o artesao divulga. Vazio = o endereco em que o
+   * site foi aberto (desenvolvimento e homologacao).
+   */
+  siteUrl: 'https://dtavern.com.br' as string,
   firebaseConfig: {
     // Substitua pelos dados reais do projeto Firebase de produção.
     apiKey: 'AIzaSyB-zeSKQuVmP8JEHq3Qu9PJBLbaNwHGY6U',

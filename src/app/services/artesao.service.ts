@@ -1,9 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { computed, Injectable, signal, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, firstValueFrom, take } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
-import { Artesao, LojaResponse } from '../models/artesao.model';
 import { PagedResult } from '../models/produto.model';
 import { AuthService } from './auth.service';
 import { MeResponseLoja } from '../models/auth.model';
@@ -16,83 +15,10 @@ import { StatusPagamento, Venda } from '../models/venda.model';
   providedIn: 'root'
 })
 export class ArtesaoService {
-  private lojasCache = signal<LojaResponse[]>([]);
   private authService = inject(AuthService);
   private http = inject(HttpClient);
   private router = inject(Router);
   private readonly API_BASE = environment.apiBaseUrl;
-
-  /**
-   * Busca uma loja específica pelo domínio
-   * @param dominio Domínio da loja
-   */
-  buscarLojaPorDominio(dominio: string): Observable<LojaResponse> {
-    return this.http.get<LojaResponse>(
-      `${this.API_BASE}/client/lojas/${dominio}`
-    );
-  }
-
-  /**
-   * Converte LojaResponse para Artesao (para compatibilidade)
-   */
-  private converterLojaParaArtesao(loja: LojaResponse): Artesao {
-    return {
-      dominio: loja.dominio,
-      nome: loja.nome,
-      descricao: loja.descricao,
-      urlLogo: loja.urlLogo,
-      urlBanner: loja.urlBanner,
-      posicaoLogo: loja.posicaoLogo,
-      posicaoBanner: loja.posicaoBanner,
-    };
-  }
-
-  /**
-   * Busca artesão por domínio (método de compatibilidade)
-   * @deprecated Use buscarLojaPorDominio() e converterLojaParaArtesao() se necessário
-   */
-  obterArtesaoPorDominio(dominio: string): Artesao | undefined {
-    // Tenta buscar no cache primeiro
-    const lojaCache = this.lojasCache().find(l => l.dominio === dominio);
-    if (lojaCache) {
-      return this.converterLojaParaArtesao(lojaCache);
-    }
-    return undefined;
-  }
-
-  /**
-   * Retorna artesões em destaque (primeiras 3 lojas)
-   * @deprecated Use listarLojas() diretamente
-   */
-  obterArtesoesEmDestaque() {
-    return computed(() => {
-      const lojas = this.lojasCache();
-      return lojas.slice(0, 3).map(loja => this.converterLojaParaArtesao(loja));
-    });
-  }
-
-  /**
-   * Busca artesões localmente (método de compatibilidade)
-   * @deprecated Use listarLojas() com filtroGeral
-   */
-  buscarArtesoes(termo: string): Artesao[] {
-    return this.lojasCache()
-      .filter(loja =>
-        loja.nome.toLowerCase().includes(termo.toLowerCase()) ||
-        (loja.descricao ?? '').toLowerCase().includes(termo.toLowerCase())
-      )
-      .map(loja => this.converterLojaParaArtesao(loja));
-  }
-
-  /**
-   * Retorna todas as lojas em cache (método de compatibilidade)
-   * @deprecated Use listarLojas() diretamente
-   */
-  obterArtesoes() {
-    return computed(() => {
-      return this.lojasCache().map(loja => this.converterLojaParaArtesao(loja));
-    });
-  }
 
   criarLojaDaConta(loja: { nome: string; dominio: string; descricao: string | null }): Observable<MeResponseLoja> {
     return this.authService.getCurrentToken().pipe(
@@ -147,20 +73,7 @@ export class ArtesaoService {
     );
   }
 
-  /**
-   * Busca informações da aba "sobre" de uma loja
-   * @param dominio Domínio da loja
-   */
-  buscarSobreLoja(dominio: string): Observable<{ descricaoSobre: string }> {
-    return this.http.get<{ descricaoSobre: string }>(
-      `${this.API_BASE}/client/lojas/${dominio}/sobre`
-    );
-  }
-
-  /**
-   * Edita a descrição sobre da loja
-   * @param descricaoSobre Nova descrição sobre
-   */
+  /** Atualiza nome, endereço e descrição da loja da conta. */
   atualizarDadosLoja(loja: { nome: string; dominio: string; descricao: string | null }): Observable<MeResponseLoja> {
     return this.authService.getCurrentToken().pipe(
       switchMap(token => this.http.patch<MeResponseLoja>(`${this.API_BASE}/lojas/editar-loja`, loja, {

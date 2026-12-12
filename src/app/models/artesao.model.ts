@@ -11,14 +11,3 @@ export interface LojaResponse {
   posicaoBanner?: PosicaoImagem | null;
   links: LinkSocial[];
 }
-
-// Interface mantida para compatibilidade com código existente
-export interface Artesao {
-  dominio: string;
-  nome: string;
-  descricao: string | null;
-  urlLogo?: string | null;
-  urlBanner?: string | null;
-  posicaoLogo?: PosicaoImagem | null;
-  posicaoBanner?: PosicaoImagem | null;
-}
