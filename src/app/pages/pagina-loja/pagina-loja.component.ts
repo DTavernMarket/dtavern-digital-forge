@@ -171,9 +171,9 @@ type EstanteDoDono = 'sem-produtos' | 'so-rascunhos' | null;
                       <a routerLink="/conta/loja/produtos/novo" class="botao-claro mt-5">Cadastrar meu primeiro produto</a>
                     }
                     @case ('so-rascunhos') {
-                      <p class="font-medium text-scroll-beige">Seus produtos ainda são rascunhos.</p>
+                      <p class="font-medium text-scroll-beige">Nenhum produto publicado ainda.</p>
                       <p class="mt-1 text-sm text-scroll-beige/75">Só os produtos publicados aparecem aqui para quem visita a loja.</p>
-                      <a routerLink="/conta/loja" class="botao-claro mt-5">Ver meus produtos</a>
+                      <a routerLink="/conta/loja/produtos" class="botao-claro mt-5">Ver meus produtos</a>
                     }
                     @default {
                       <p class="font-medium text-scroll-beige">Em breve</p>

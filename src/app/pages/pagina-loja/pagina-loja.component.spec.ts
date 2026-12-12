@@ -99,7 +99,7 @@ describe('PaginaLojaComponent', () => {
     responder('/client/lojas/taverna/produtos', VAZIO);
     responder('/lojas/me', { dominio: 'taverna', nomeLoja: 'Taverna' });
     responder('/lojas/taverna/todos-produtos', [{ id: 1, nome: 'Rascunho' }]);
-    expect(await pagina.texto()).toContain('Seus produtos ainda são rascunhos');
+    expect(await pagina.texto()).toContain('Nenhum produto publicado ainda');
   });
 
   it('conta com aceite pendente continua na pagina da loja', async () => {

@@ -12,6 +12,7 @@ import { RedefinirSenhaComponent } from './pages/redefinir-senha/redefinir-senha
 import { ContaComponent } from './pages/conta/conta.component';
 import { ContaLayoutComponent } from './pages/conta/conta-layout.component';
 import { MinhaLojaComponent } from './pages/conta/minha-loja.component';
+import { ProdutosComponent } from './pages/conta/produtos.component';
 import { ProdutoFormComponent } from './pages/conta/produto-form.component';
 import { CriarLojaComponent } from './pages/criar-loja/criar-loja.component';
 import { authGuard } from './config/auth.guard';
@@ -47,6 +48,12 @@ export const routes: Routes = [
   // F1.2: pagina publica da loja (sem login)
   { path: 'artesao/:endereco', loadComponent: () => import('./pages/pagina-loja/pagina-loja.component').then(m => m.PaginaLojaComponent) },
   { path: 'criar-loja', component: CriarLojaComponent, canActivate: [authGuard, emailConfirmadoGuard, aceiteDocumentosGuard] },
+  // F1.4: previa do produto, com a cara da pagina publica (por isso fora do layout da conta)
+  {
+    path: 'conta/loja/produtos/:id/previa',
+    loadComponent: () => import('./pages/conta/previa-produto.component').then(m => m.PreviaProdutoComponent),
+    canActivate: [authGuard, aceiteDocumentosGuard, lojaOwnerGuard]
+  },
   {
     path: 'conta',
     component: ContaLayoutComponent,
@@ -54,7 +61,8 @@ export const routes: Routes = [
     children: [
       { path: '', component: ContaComponent },
       { path: 'loja', component: MinhaLojaComponent },
-      // F1.3: cadastro e edicao de produto em rascunho (so o dono da loja ativa)
+      // F1.3 e F1.4: gestao de produtos (so o dono da loja ativa)
+      { path: 'loja/produtos', component: ProdutosComponent, canActivate: [lojaOwnerGuard] },
       { path: 'loja/produtos/novo', component: ProdutoFormComponent, canActivate: [lojaOwnerGuard] },
       { path: 'loja/produtos/:id/editar', component: ProdutoFormComponent, canActivate: [lojaOwnerGuard] }
     ]

@@ -53,6 +53,11 @@ export function urlPublicaLoja(endereco: string): string {
   return `${site}/artesao/${encodeURIComponent(endereco)}`;
 }
 
+/** URL absoluta da pagina do produto (a pagina publica chega na F1.5). */
+export function urlPublicaProduto(endereco: string, slug: string): string {
+  return `${urlPublicaLoja(endereco)}/produto/${encodeURIComponent(slug)}`;
+}
+
 /** Links da loja na ordem das redes em LINKS_SOCIAIS, so com URL https. */
 export function linksOrdenados(loja: Pick<LojaResponse, 'links'>): (LinkSocial & { rotulo: string })[] {
   return LINKS_SOCIAIS.flatMap(definicao => {

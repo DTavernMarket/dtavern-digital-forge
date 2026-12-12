@@ -3,6 +3,8 @@ import {
   formatarTamanho,
   lerPreco,
   listarExtensoes,
+  ofertaMudou,
+  ProdutoRascunho,
   RegrasCadastroProduto,
   validarArquivoProduto,
   validarCapa
@@ -19,6 +21,7 @@ const REGRAS: RegrasCadastroProduto = {
   capaFormatos: ['jpg', 'jpeg', 'png', 'webp'],
   arquivoTamanhoMaximoBytes: 500 * 1024 * 1024,
   arquivoExtensoes: ['pdf', 'png', 'jpg', 'jpeg', 'zip', 'mp3', 'wav'],
+  declaracaoTitularidade: { versao: '1.0', texto: 'Declaro.' },
 };
 
 /** File com tamanho declarado sem alocar o conteudo (500 MB nao cabem num teste). */
@@ -67,5 +70,12 @@ describe('produto-gestao (F1.3)', () => {
     expect(ehRequisicaoDaApi(`${environment.apiBaseUrl}/produtos/1`)).toBeTrue();
     expect(ehRequisicaoDaApi('https://bucket.r2.cloudflarestorage.com/produtos/x?X-Amz-Signature=1')).toBeFalse();
     expect(ehRequisicaoDaApi('http://localhost:4566/dt-products/produtos/x')).toBeFalse();
+  });
+
+  it('so titulo e descricao pedem nova declaracao ao salvar um publicado (F1.4)', () => {
+    const antes: ProdutoRascunho = { nome: 'Mapa', descricao: null, codigoCategoria: 'MAPA', sistemasCompativeis: [], preco: 10 };
+    expect(ofertaMudou(antes, { ...antes, nome: ' Mapa ', descricao: '  ', preco: 20, codigoCategoria: 'TOKEN' })).toBeFalse();
+    expect(ofertaMudou(antes, { ...antes, nome: 'Outro' })).toBeTrue();
+    expect(ofertaMudou(antes, { ...antes, descricao: 'Nova' })).toBeTrue();
   });
 });

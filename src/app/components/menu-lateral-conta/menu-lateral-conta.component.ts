@@ -19,7 +19,10 @@ import { RouterModule } from '@angular/router';
           </a>
         </li>
         <li class="flex-1 md:flex-none">
-          <a routerLink="/conta/loja" routerLinkActive="ativo" class="item-menu">Minha loja</a>
+          <a routerLink="/conta/loja" routerLinkActive="ativo" [routerLinkActiveOptions]="{ exact: true }" class="item-menu">Minha loja</a>
+        </li>
+        <li class="flex-1 md:flex-none">
+          <a routerLink="/conta/loja/produtos" routerLinkActive="ativo" class="item-menu">Produtos</a>
         </li>
       </ul>
     </nav>
@@ -31,7 +34,8 @@ import { RouterModule } from '@angular/router';
       align-items: center;
       justify-content: center;
       border-radius: 0.6rem;
-      padding: 0.5rem 1rem;
+      padding: 0.5rem 0.4rem;
+      text-align: center;
       font-size: 0.9rem;
       font-weight: 500;
       color: rgba(233, 215, 184, 0.75);
@@ -57,7 +61,8 @@ import { RouterModule } from '@angular/router';
         justify-content: flex-start;
         border-radius: 0 0.6rem 0.6rem 0;
         border-left: 2px solid rgba(197, 139, 61, 0.25);
-        padding-left: 1.1rem;
+        padding: 0.5rem 1rem 0.5rem 1.1rem;
+        text-align: left;
       }
 
       .item-menu.ativo {

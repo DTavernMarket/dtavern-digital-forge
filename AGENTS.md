@@ -58,8 +58,10 @@ app.config.ts  providers globais (router, http + interceptors, zoneless, animati
 | `login`, `cadastro`, `confirmar-conta`, `recuperar-senha`, `redefinir-senha` | autenticacao | - |
 | `aceitar-documentos` | `AceitarDocumentosComponent` (aceite bloqueante de versao nova) | `authGuard` |
 | `criar-loja` | `CriarLojaComponent` | `authGuard`, `emailConfirmadoGuard` (sem e-mail confirmado -> `/confirmar-conta`), `aceiteDocumentosGuard` |
-| `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` (sem loja, oferece `/criar-loja`; lista os produtos) | `authGuard`, `aceiteDocumentosGuard` |
+| `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` (sem loja, oferece `/criar-loja`; resumo dos produtos) | `authGuard`, `aceiteDocumentosGuard` |
 | `conta/loja/produtos/novo`, `conta/loja/produtos/:id/editar` | `ProdutoFormComponent` (rascunho, capa com trocar/reposicionar/remover e ajuste inteira/preencher, arquivo por URL pre-assinada, "falta para publicar") | os de `conta` + `lojaOwnerGuard` |
+| `conta/loja/produtos` | `ProdutosComponent` (F1.4: lista, publicar, despublicar, excluir, copiar link) | os de `conta` + `lojaOwnerGuard` |
+| `conta/loja/produtos/:id/previa` | `PreviaProdutoComponent` (previa so do dono, fora do layout da conta; usa `components/ficha-produto`, feita para a F1.5 reaproveitar) | `authGuard`, `aceiteDocumentosGuard`, `lojaOwnerGuard` |
 | `artesao/:endereco` | `PaginaLojaComponent` (publica: cabecalho, redes e catalogo paginado por `?pagina=`; 404, "em breve" e atalho do dono) | - |
 | `em-desenvolvimento` | `PaginaEmDesenvolvimentoComponent` | - |
 | `**` | redireciona para `em-desenvolvimento` | - |
@@ -89,7 +91,7 @@ Robos do WhatsApp e do Discord nao executam JavaScript. A edge function
 | `loja-publica.service.ts` | Pagina publica: `GET /client/lojas/{dominio}` e `/client/lojas/{dominio}/produtos?page&size`; `minhaLojaOuNull()` (so para o atalho do dono e o menu) |
 | `documentos-legais.service.ts` | `GET /client/documentos-legais` (+ `/{slug}`), `GET /usuarios/me/aceites-pendentes`, `POST /usuarios/me/aceites` |
 | `categoria-produto.service.ts` | `GET /categorias-produtos` |
-| `gestao-produto.service.ts` | Gestao de produto pelo dono (F1.3): regras, criar/salvar rascunho, capa, envio do arquivo (POST `envio` -> PUT direto no bucket por XHR com progresso -> POST `confirmar`), download. `models/produto-gestao.ts` normaliza a resposta (a API omite campos nulos) |
+| `gestao-produto.service.ts` | Gestao de produto pelo dono (F1.3 e F1.4): `publicar`, `despublicar`, `excluir`, regras (inclui o texto da declaracao), criar/salvar rascunho, capa, envio do arquivo (POST `envio` -> PUT direto no bucket por XHR com progresso -> POST `confirmar`), download. `models/produto-gestao.ts` normaliza a resposta (a API omite campos nulos) |
 | `produto.service.ts` (legado) | Vitrine antiga, detalhe por nome e compra (`comprarProduto`, 501); o CRUD antigo saiu na F1.3 |
 | `cliente.service.ts` (legado) | Biblioteca e pedidos (501) e `/clientes/me` (removido no backend) |
 
@@ -136,9 +138,12 @@ aberto pelo catalogo da loja (F1.5) e o `/explorar` das paginas legadas.
 - **Logo e banner:** mostre sempre com `object-fit: cover` + `[style.object-position]="objectPosition(loja.posicaoLogo)"`
   (`models/identidade-loja.ts`). A API guarda so o ponto de foco (0 a 100) definido em "Reposicionar" na Minha loja;
   sem ele, a imagem aparece centralizada e o ajuste do artesao se perde.
-- **Capa do produto:** respeite `ajusteCapa`. `INTEIRA` = `object-fit: contain` com a propria imagem desfocada
+- **Declaracao de titularidade:** `components/janela-declaracao` (caixa sempre desmarcada, texto e versao da API).
+  E pedida ao publicar e, em produto publicado, ao trocar arquivo, titulo ou descricao (`ofertaMudou`).
+  Outras janelas modais: `components/janela` (`<dialog>` nativo, dentro de um `@if`).
+- **Capa do produto:** use `components/capa-produto` nas telas de leitura. Respeite `ajusteCapa`. `INTEIRA` = `object-fit: contain` com a propria imagem desfocada
   atras (capas verticais aparecem completas); `PREENCHER` = `object-fit: cover` + `objectPosition(produto.posicaoCapa)`.
-  Vale para vitrine, pagina do produto (F1.5) e miniaturas (ver `produto-form` e a lista da `minha-loja`).
+  Vale para vitrine, pagina do produto (F1.5) e miniaturas (o `produto-form` tem quadro proprio, por causa do arraste).
 
 - `environment.prod.ts` tem `apiBaseUrl` de exemplo (`api.exemplo.com`) e o Firebase de dev
   (`dtavern-marketplace`). Os dois mudam quando o projeto Firebase de producao for criado (F5.3).

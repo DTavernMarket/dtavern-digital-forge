@@ -5,7 +5,7 @@ import { POSICAO_CENTRO, PosicaoImagem } from './identidade-loja';
  * Espelha `ProdutoGestaoResponse` e os DTOs de envio do backend (dtavern-server).
  */
 
-export type StatusProduto = 'RASCUNHO' | 'PUBLICADO';
+export type StatusProduto = 'RASCUNHO' | 'PUBLICADO' | 'DESATIVADO';
 
 export type PendenciaPublicacao =
   | 'DESCRICAO'
@@ -95,6 +95,28 @@ export interface RegrasCadastroProduto {
   capaFormatos: string[];
   arquivoTamanhoMaximoBytes: number;
   arquivoExtensoes: string[];
+  declaracaoTitularidade: TextoDeclaracao;
+}
+
+/** Texto vigente da declaracao de titularidade (F1.4): vem da API, nunca fica escrito no front. */
+export interface TextoDeclaracao {
+  versao: string;
+  texto: string;
+}
+
+/** O que vai para a API depois que o artesao marca a caixa, com a versao do texto que ele leu. */
+export interface DeclaracaoMarcada {
+  aceita: true;
+  versao: string;
+}
+
+/**
+ * Produto publicado: mudar titulo ou descricao pede nova declaracao (trocar o arquivo tambem).
+ * Mesma regra de `DeclaracaoTitularidade.ofertaMudou` no backend, que e quem exige.
+ */
+export function ofertaMudou(antes: ProdutoRascunho, depois: ProdutoRascunho): boolean {
+  const limpa = (texto: string | null) => texto?.trim() || null;
+  return antes.nome.trim() !== depois.nome.trim() || limpa(antes.descricao) !== limpa(depois.descricao);
 }
 
 export interface EnvioArquivo {
@@ -139,6 +161,7 @@ export const ROTULO_PENDENCIA: Record<PendenciaPublicacao, string> = {
 export const ROTULO_STATUS: Record<StatusProduto, string> = {
   RASCUNHO: 'Rascunho',
   PUBLICADO: 'Publicado',
+  DESATIVADO: 'Desativado',
 };
 
 /** Extensao em minusculas, sem o ponto ('' se nao houver). */
