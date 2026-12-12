@@ -22,13 +22,16 @@ import {
 } from '../../models/identidade-loja';
 import { ArtesaoService } from '../../services/artesao.service';
 import { GestaoProdutoService } from '../../services/gestao-produto.service';
+import { urlPublicaLoja } from '../../models/loja-publica';
 import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produto-gestao';
+import { IconeLinkComponent } from '../../components/icone-link/icone-link.component';
+import { copiarTexto } from '../../utils/copiar-texto';
 
 @Component({
   selector: 'app-minha-loja',
   standalone: true,
   host: { '(document:click)': 'aoClicarFora($event)' },
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IconeLinkComponent],
   template: `
     @if (!carregando() && !loja()) {
       <div class="folha">
@@ -165,7 +168,7 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
             </div>
             <input #inputLogo id="arquivo-logo" type="file" class="sr-only" tabindex="-1" [accept]="tiposAceitos" [disabled]="carregando() || imagemOcupada()" (change)="aoEscolherImagem('logo', $event)" />
 
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 sm:pt-5">
               @if (carregando()) {
                 <span class="campo-skeleton block h-7 w-56 rounded" aria-hidden="true"></span>
               } @else {
@@ -174,6 +177,18 @@ import { formatarPreco, ProdutoGestao, ROTULO_STATUS } from '../../models/produt
                   artesao/{{ dominioOriginalPublico() }}
                   @if (!loja()!.ativo) { <span class="ml-2 rounded-full bg-midnight-brown/10 px-2 py-0.5 text-xs font-medium">Desativada</span> }
                 </p>
+              }
+              @if (!carregando() && loja()!.ativo) {
+                <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <a [routerLink]="['/artesao', dominioOriginalPublico()]" class="botao-principal">Ver minha loja</a>
+                  <button type="button" class="botao-secundario !w-11 shrink-0 !px-0" aria-label="Copiar link da loja" title="Copiar link da loja" (click)="copiarLink()">
+                    <app-icone-link />
+                  </button>
+                  <span class="min-w-0 break-all text-sm" aria-live="polite">
+                    @if (avisoLink() === 'copiado') { <span class="aviso-ok">Link copiado.</span> }
+                    @if (avisoLink() === 'falhou') { Copie daqui: {{ linkDaLoja() }} }
+                  </span>
+                </div>
               }
               @if (reposicionando() === 'logo') {
                 <div class="mt-3 flex flex-wrap gap-2" (keydown)="$event.stopPropagation()">
@@ -681,6 +696,17 @@ export class MinhaLojaComponent implements OnInit {
     this.carregar();
   }
 
+  avisoLink = signal<'copiado' | 'falhou' | null>(null);
+
+  linkDaLoja(): string {
+    return urlPublicaLoja(this.dominioOriginalPublico());
+  }
+
+  async copiarLink() {
+    this.avisoLink.set(null);
+    this.avisoLink.set(await copiarTexto(this.linkDaLoja()) ? 'copiado' : 'falhou');
+  }
+
   menuLogo = signal(false);
 
   /** Com logo, abre o menu (trocar, reposicionar, remover); sem logo, ja abre a escolha do arquivo. */
@@ -1097,6 +1123,7 @@ export class MinhaLojaComponent implements OnInit {
     this.nomeOriginal = loja.nomeLoja;
     this.dominioOriginal = loja.dominio;
     this.dominioOriginalPublico.set(loja.dominio);
+    this.avisoLink.set(null);
     this.nomeOriginalPublico.set(loja.nomeLoja);
     this.descricaoOriginal = descricao;
     this.preencherLinks(loja);

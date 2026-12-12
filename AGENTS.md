@@ -29,16 +29,16 @@ ng test --watch=false --browsers=ChromeHeadless   # o CI roda ng build + este co
 
 Ambientes em `src/environment/`: `environment.ts` (dev, Firebase `dtavern-marketplace`),
 `environment.hml.ts` (homolog, Firebase `dtavern-hml`, API no Railway), `environment.prod.ts` (prod).
-`apiBaseUrl` e `firebaseConfig` vivem ali; a substituicao por configuracao (`production`, `hml`) esta no `angular.json`.
+`apiBaseUrl`, `firebaseConfig` e `siteUrl` (base do link publico da loja; vazio = origem atual) vivem ali; a substituicao por configuracao (`production`, `hml`) esta no `angular.json`.
 
 ## Estrutura de `src/app/`
 
 ```
-config/        auth.guard, email-confirmado.guard, aceite-documentos.guard, loja-owner.guard (sem uso), auth.interceptor,
+config/        auth.guard, email-confirmado.guard, aceite-documentos.guard, loja-owner.guard, auth.interceptor,
                aceite-pendente.interceptor, firebase.config
-models/        auth, artesao, produto, documento-legal, dominio-loja, username, intencao-criar-loja,
+models/        auth, artesao, loja-publica, produto, documento-legal, dominio-loja, username, intencao-criar-loja,
                firebase-error-handler; legados: cliente, venda, pagamento, carrinho, arquivo-produto
-services/      auth, conta, artesao, documentos-legais, categoria-produto; legados: cliente, produto
+services/      auth, conta, artesao, loja-publica, documentos-legais, categoria-produto; legados: cliente, produto
 pages/         paginas (uma pasta por pagina; nem todas estao nas rotas, ver "Codigo legado")
 components/    reutilizaveis: barra-navegacao, rodape, menu-lateral-conta, aceite-documentos, botao-padrao,
                input-customizado, select-customizado, dialog-confirmacao, secoes da pagina inicial
@@ -60,10 +60,24 @@ app.config.ts  providers globais (router, http + interceptors, zoneless, animati
 | `criar-loja` | `CriarLojaComponent` | `authGuard`, `emailConfirmadoGuard` (sem e-mail confirmado -> `/confirmar-conta`), `aceiteDocumentosGuard` |
 | `conta` (layout `ContaLayoutComponent`) | `ContaComponent`; filho `loja` -> `MinhaLojaComponent` (sem loja, oferece `/criar-loja`; lista os produtos) | `authGuard`, `aceiteDocumentosGuard` |
 | `conta/loja/produtos/novo`, `conta/loja/produtos/:id/editar` | `ProdutoFormComponent` (rascunho, capa com trocar/reposicionar/remover e ajuste inteira/preencher, arquivo por URL pre-assinada, "falta para publicar") | os de `conta` + `lojaOwnerGuard` |
+| `artesao/:endereco` | `PaginaLojaComponent` (publica: cabecalho, redes e catalogo paginado por `?pagina=`; 404, "em breve" e atalho do dono) | - |
 | `em-desenvolvimento` | `PaginaEmDesenvolvimentoComponent` | - |
 | `**` | redireciona para `em-desenvolvimento` | - |
 
-A pagina publica da loja vira `/artesao/{endereco}` na F1.2 e a do produto chega na F1.5.
+Os cards do catalogo apontam para `/artesao/{endereco}/produto/{slug}`; a pagina do produto chega na F1.5
+(ate la o link cai em `/em-desenvolvimento`).
+
+## Pre-visualizacao de links (Netlify)
+
+Robos do WhatsApp e do Discord nao executam JavaScript. A edge function
+`netlify/edge-functions/pre-visualizacao-loja.ts` (regras puras em `netlify/lib/pre-visualizacao.ts`) atende
+`/artesao/:endereco`, consulta a API e escreve titulo, descricao e Open Graph no `index.html`.
+
+- Exige a variavel `DTAVERN_API_URL` no Netlify (escopo Functions, URL ate `/api/v1`), em cada contexto de deploy.
+  Sem ela, ou com a API fora do ar, a pagina abre normalmente, so que sem pre-visualizacao da loja.
+- Loja inexistente ou inativa responde com status 404.
+- A imagem passa pelo Image CDN: host novo de CDN precisa entrar em `[images] remote_images` no `netlify.toml`.
+- `ng serve` nao executa a edge function.
 
 ## Services -> endpoints
 
@@ -71,7 +85,8 @@ A pagina publica da loja vira `/artesao/{endereco}` na F1.2 e a do produto chega
 |---------|------------------|
 | `auth.service.ts` | Login/logout/reset via Firebase; cadastro (`POST /client/usuarios`, que cria o login no backend; depois entra e envia a confirmacao); estado do usuario (token em memoria) |
 | `conta.service.ts` | Minha conta: `GET/PUT/DELETE /usuarios/me`, `POST /usuarios/email/disponivel`, `POST /usuarios/email/sincronizar` |
-| `artesao.service.ts` | Loja: `GET /lojas/me` (`getMeLoja`: 200 = tem loja, 404 = nao tem), `POST /lojas`, `GET /lojas/dominio/disponivel`, `PATCH /lojas/editar-loja`, `PUT/DELETE /lojas/me/{logo|banner}`, `PATCH /lojas/me/{logo|banner}/posicao`, `PUT /lojas/me/links`, `DELETE /lojas/deletar-loja`, `/client/lojas/{dominio}` (+ `/sobre`), `GET /lojas/{dominio}/todos-produtos`; `GET /lojas/vendas` e legado (501) |
+| `artesao.service.ts` | Loja: `GET /lojas/me` (`getMeLoja`: 200 = tem loja, 404 = nao tem), `POST /lojas`, `GET /lojas/dominio/disponivel`, `PATCH /lojas/editar-loja`, `PUT/DELETE /lojas/me/{logo|banner}`, `PATCH /lojas/me/{logo|banner}/posicao`, `PUT /lojas/me/links`, `DELETE /lojas/deletar-loja`, `GET /lojas/{dominio}/todos-produtos`; `GET /lojas/vendas` e legado (501) |
+| `loja-publica.service.ts` | Pagina publica: `GET /client/lojas/{dominio}` e `/client/lojas/{dominio}/produtos?page&size`; `minhaLojaOuNull()` (so para o atalho do dono e o menu) |
 | `documentos-legais.service.ts` | `GET /client/documentos-legais` (+ `/{slug}`), `GET /usuarios/me/aceites-pendentes`, `POST /usuarios/me/aceites` |
 | `categoria-produto.service.ts` | `GET /categorias-produtos` |
 | `gestao-produto.service.ts` | Gestao de produto pelo dono (F1.3): regras, criar/salvar rascunho, capa, envio do arquivo (POST `envio` -> PUT direto no bucket por XHR com progresso -> POST `confirmar`), download. `models/produto-gestao.ts` normaliza a resposta (a API omite campos nulos) |
@@ -86,8 +101,7 @@ A pagina publica da loja vira `/artesao/{endereco}` na F1.2 e a do produto chega
 3. `auth.interceptor.ts` injeta `Authorization: Bearer <token>` **so nas requisicoes para a API**
    (`environment.apiBaseUrl`); URLs pre-assinadas do bucket e CDN nunca recebem o token.
 4. `auth.guard.ts` protege rotas autenticadas. Guard e so navegacao: quem garante a permissao e o
-   backend (403 `ACESSO_NEGADO`). `loja-owner.guard.ts` (sem loja -> `/criar-loja`; `:dominio` de outra
-   loja -> `/conta/loja`) protege as rotas de gestao de produto.
+   backend (403 `ACESSO_NEGADO`). `loja-owner.guard.ts` (sem loja -> `/criar-loja`) protege as rotas de gestao de produto.
 5. **Documentos legais:** o cadastro usa `app-aceite-documentos` (caixa nunca pre-marcada) e envia
    os ids das versoes vigentes em `documentosAceitos` (em `ACEITE_OBRIGATORIO`, recarrega as versoes).
    Conta com versao nova pendente vai para `/aceitar-documentos` (no login, pelo `aceiteDocumentosGuard`
@@ -114,8 +128,8 @@ endpoints atuais em vez de so religar):
 | `pages/minha-loja-vendas/`, `artesao.service.ts#listarVendasDaLoja` | F3.4 |
 | `pages/onboarding-artesao/` (substituida por `criar-loja`), `pages/pagina-nao-encontrada/`, `carrinho.model.ts`, `cliente.model.ts`, `arquivo-produto.model.ts`, PrimeNG | F5.1 (remover) |
 
-Links que hoje caem em `/em-desenvolvimento`: "Minha biblioteca" da navbar (`/biblioteca`, F3.2) e os
-`/lojas/:dominio/...` e `/explorar` das paginas legadas.
+Links que hoje caem em `/em-desenvolvimento`: "Minha biblioteca" da navbar (`/biblioteca`, F3.2), o produto
+aberto pelo catalogo da loja (F1.5) e o `/explorar` das paginas legadas.
 
 ## Pegadinhas conhecidas
 

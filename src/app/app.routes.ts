@@ -44,6 +44,8 @@ export const routes: Routes = [
   { path: 'recuperar-senha', component: RecuperarSenhaComponent },
   { path: 'redefinir-senha', component: RedefinirSenhaComponent },
   { path: 'aceitar-documentos', component: AceitarDocumentosComponent, canActivate: [authGuard] },
+  // F1.2: pagina publica da loja (sem login)
+  { path: 'artesao/:endereco', loadComponent: () => import('./pages/pagina-loja/pagina-loja.component').then(m => m.PaginaLojaComponent) },
   { path: 'criar-loja', component: CriarLojaComponent, canActivate: [authGuard, emailConfirmadoGuard, aceiteDocumentosGuard] },
   {
     path: 'conta',
